@@ -146,9 +146,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 ${servicios ? `<div class="d-flex flex-wrap gap-1 mt-2">${servicios}</div>` : ''}
                 <div class="d-flex gap-1 mt-2">
                     ${acciones}
-                    <a href="cita.php?accion=pdf&id=${encodeURIComponent(c.id)}" class="btn btn-outline-secondary btn-sm" title="Comprobante PDF">
-                        <i class="fa-solid fa-file-pdf"></i>
-                    </a>
                 </div>
             </div>`;
     }
