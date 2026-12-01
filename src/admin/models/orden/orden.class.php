@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../genericCRUD.php';
+require_once __DIR__ . '/../../exceptions/exeptions.php';
 
 class Orden extends GenericCRUD {
     protected $table = "orden_servicio";
@@ -30,5 +31,85 @@ class Orden extends GenericCRUD {
                 ORDER BY o.fecha_ingreso DESC NULLS LAST, o.id_orden DESC";
         $stmt = $this->db->query($sql);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    function getDetalles($idOrden) {
+        if (!is_numeric($idOrden)) {
+            return [];
+        }
+
+        $sql = "SELECT concepto, tipo, id_servicio, cantidad, costo_unitario
+                FROM detalle_orden
+                WHERE id_orden = :id_orden
+                ORDER BY id_detalle_orden";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':id_orden', (int) $idOrden, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    function actualizarConDetalles(int $idOrden, array $data): void {
+        $ownsTransaction = !$this->db->inTransaction();
+        if ($ownsTransaction) {
+            $this->db->beginTransaction();
+        }
+
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT id_orden FROM orden_servicio WHERE id_orden = :id_orden FOR UPDATE'
+            );
+            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->execute();
+
+            if (!$stmt->fetchColumn()) {
+                throw new ReglaException('No se puede completar la operación: la orden no existe.');
+            }
+
+            $stmt = $this->db->prepare(
+                'UPDATE orden_servicio
+                 SET fecha_ingreso = :fecha_ingreso, kilometraje = :kilometraje, estatus = :estatus
+                 WHERE id_orden = :id_orden'
+            );
+            $stmt->bindValue(':fecha_ingreso', $data['fecha_ingreso'], PDO::PARAM_STR);
+            $stmt->bindValue(
+                ':kilometraje',
+                $data['kilometraje'],
+                $data['kilometraje'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT
+            );
+            $stmt->bindValue(':estatus', $data['estatus'], PDO::PARAM_STR);
+            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->execute();
+
+            $stmt = $this->db->prepare('DELETE FROM detalle_orden WHERE id_orden = :id_orden');
+            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->execute();
+
+            $stmt = $this->db->prepare(
+                'INSERT INTO detalle_orden (concepto, tipo, id_servicio, cantidad, costo_unitario, id_orden)
+                 VALUES (:concepto, :tipo, :id_servicio, :cantidad, :costo_unitario, :id_orden)'
+            );
+            foreach ($data['conceptos'] as $concepto) {
+                $stmt->bindValue(':concepto', $concepto['concepto'], PDO::PARAM_STR);
+                $stmt->bindValue(':tipo', $concepto['tipo'], PDO::PARAM_STR);
+                $stmt->bindValue(
+                    ':id_servicio',
+                    $concepto['id_servicio'],
+                    $concepto['id_servicio'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT
+                );
+                $stmt->bindValue(':cantidad', $concepto['cantidad'], PDO::PARAM_STR);
+                $stmt->bindValue(':costo_unitario', $concepto['costo_unitario'], PDO::PARAM_STR);
+                $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+                $stmt->execute();
+            }
+
+            if ($ownsTransaction) {
+                $this->db->commit();
+            }
+        } catch (Throwable $e) {
+            if ($ownsTransaction && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 }

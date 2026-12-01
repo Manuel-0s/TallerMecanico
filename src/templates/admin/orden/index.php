@@ -37,6 +37,7 @@ $formatearFecha = static function ($fecha): string {
                         <th scope="col" class="con-fecha">Fecha de cierre</th>
                         <th scope="col">Kilometraje</th>
                         <th scope="col" class="con-filtro">Estatus</th>
+                        <th scope="col" class="con-filtro">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -88,11 +89,18 @@ $formatearFecha = static function ($fecha): string {
                                     <?= htmlspecialchars($estatus !== '' ? ucfirst($estatus) : 'Sin estatus', ENT_QUOTES, 'UTF-8'); ?>
                                 </span>
                             </td>
+                            <td>
+                                <a href="orden.php?accion=details&id=<?= $orden['id_orden']; ?>"
+                                    class="btn btn-outline-secondary btn-sm"
+                                    title="Ver detalles de la orden de trabajo">
+                                        <i class="fa-solid fa-circle-info"></i>
+                                </a>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                     <?php if (empty($ordens)): ?>
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-5">
+                            <td colspan="8" class="text-center text-muted py-5">
                                 <i class="fa-solid fa-clipboard-list fa-2x mb-2 d-block"></i>
                                 No hay órdenes de trabajo registradas.
                             </td>
