@@ -1,7 +1,6 @@
 <?php
 $datos     = $datos ?? [];
 $conceptos = is_array($datos['conceptos'] ?? null) ? $datos['conceptos'] : [];
-$servicios = $servicios ?? [];
 $accion    = $datos['accion'] ?? 'create';
 $idOrden   = $datos['id_orden'] ?? $_GET['id'] ?? '';
 $e = fn($v) => htmlspecialchars(is_scalar($v) ? (string) $v : '', ENT_QUOTES, 'UTF-8');
@@ -117,23 +116,12 @@ $fechaIngreso = $timestampIngreso === false
 
 <!-- Plantilla de una fila: __i__ se reemplaza por un índice único en JS -->
 <template id="tpl-concepto">
-    <div class="row g-2 align-items-center mb-2 js-fila">
+    <div class="row g-2 align-items-start mb-2 js-fila">
         <div class="col-12 col-md-5">
             <input type="text" name="data[conceptos][__i__][concepto]" data-campo="concepto"
                    class="form-control bg-light" placeholder="Ej. Cambio de balatas delanteras"
                    maxlength="200" required>
-            <div class="mt-2 js-servicio-container d-none">
-                <label for="id-servicio-__i__" class="form-label small text-secondary mb-1">Servicio relacionado</label>
-                <select id="id-servicio-__i__" name="data[conceptos][__i__][id_servicio]" data-campo="id_servicio"
-                        class="form-select bg-light" disabled>
-                    <option value="">Selecciona el servicio relacionado...</option>
-                    <?php foreach ($servicios as $servicio): ?>
-                        <option value="<?= $e($servicio['id_servicio']) ?>">
-                            <?= $e($servicio['servicio']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
+            <input type="hidden" name="data[conceptos][__i__][id_servicio]" data-campo="id_servicio">
         </div>
         <div class="col-6 col-md-2">
             <select name="data[conceptos][__i__][tipo]" data-campo="tipo" class="form-select bg-light" required>
@@ -141,6 +129,7 @@ $fechaIngreso = $timestampIngreso === false
                     <option value="<?= $e($valor) ?>"><?= $e($texto) ?></option>
                 <?php endforeach; ?>
             </select>
+            <input type="hidden" name="data[conceptos][__i__][tipo]" data-campo="tipo-hidden" disabled>
         </div>
         <div class="col-6 col-md-2">
             <input type="number" name="data[conceptos][__i__][cantidad]" data-campo="cantidad"

@@ -17,16 +17,31 @@ document.addEventListener('DOMContentLoaded', () => {
         let total = 0;
 
         todas.forEach((fila) => {
-            fila.querySelector('.js-quitar').disabled = todas.length === 1;
-            const esServicio = campo(fila, 'tipo').value === 'servicio';
-            const selectorServicio = campo(fila, 'id_servicio');
-            fila.querySelector('.js-servicio-container').classList.toggle('d-none', !esServicio);
-            selectorServicio.disabled = !esServicio;
-            selectorServicio.required = esServicio;
-            if (!esServicio) selectorServicio.value = '';
+            const precioBloqueado = fila.dataset.precioBloqueado === 'true';
+            const tipo = campo(fila, 'tipo');
+            const tipoOculto = campo(fila, 'tipo-hidden');
+            const idServicio = campo(fila, 'id_servicio');
+            if (tipo.value !== 'servicio' && !precioBloqueado) idServicio.value = '';
+            const servicioRelacionado = idServicio.value !== '';
+
+            const opcionServicio = Array.from(tipo.options).find((opcion) => opcion.value === 'servicio');
+            if (opcionServicio) opcionServicio.disabled = !servicioRelacionado && !precioBloqueado;
+            if (tipo.value === 'servicio' && !servicioRelacionado && !precioBloqueado) {
+                tipo.value = 'otro';
+            }
+
+            tipo.disabled = precioBloqueado;
+            tipoOculto.disabled = !precioBloqueado;
+            tipoOculto.value = tipo.value;
+            if (!servicioRelacionado && !precioBloqueado) idServicio.value = '';
+
+            const costoUnitario = campo(fila, 'costo_unitario');
+            costoUnitario.readOnly = precioBloqueado;
+            costoUnitario.title = precioBloqueado ? 'Precio copiado de la cita' : '';
+            fila.querySelector('.js-quitar').disabled = todas.length === 1 || precioBloqueado;
 
             const cantidad = parseFloat(campo(fila, 'cantidad').value) || 0;
-            const costo    = parseFloat(campo(fila, 'costo_unitario').value) || 0;
+            const costo    = parseFloat(costoUnitario.value) || 0;
             total += cantidad * costo;
         });
 
@@ -37,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function agregarFila(valores = {}) {
         contenedor.insertAdjacentHTML('beforeend', plantilla.innerHTML.replaceAll('__i__', indice++));
         const fila = contenedor.lastElementChild;
+        fila.dataset.precioBloqueado = valores.precio_bloqueado === true ? 'true' : 'false';
 
         Object.entries(valores).forEach(([nombre, valor]) => {
             const input = campo(fila, nombre);

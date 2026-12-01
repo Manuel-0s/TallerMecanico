@@ -69,7 +69,7 @@ class OrdenValidator {
                 $nombre = $concepto['concepto'] ?? null;
                 $tipo = $concepto['tipo'] ?? null;
                 $idServicio = null;
-                if ($tipo === 'servicio') {
+                if ($tipo === 'servicio' && !empty($concepto['id_servicio'])) {
                     $idServicio = filter_var(
                         $concepto['id_servicio'] ?? null,
                         FILTER_VALIDATE_INT
@@ -78,6 +78,8 @@ class OrdenValidator {
                         $idServicio = null;
                         $errores["conceptos.$indice.id_servicio"] = 'Selecciona un servicio válido.';
                     }
+                } elseif ($tipo === 'servicio') {
+                    $errores["conceptos.$indice.id_servicio"] = 'El servicio debe pertenecer a la cita de esta orden.';
                 }
                 $cantidad = self::validarDecimal($concepto['cantidad'] ?? null, 6, true);
                 $costoUnitario = self::validarDecimal($concepto['costo_unitario'] ?? null, 8, false);

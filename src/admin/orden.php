@@ -1,15 +1,13 @@
 <?php 
     require_once __DIR__ . '/models/auth/auth.class.php';
     require_once __DIR__ . '/models/orden/orden.class.php';
-    require_once __DIR__ . '/models/servicio/servicios.class.php';
     require_once __DIR__ . '/services/orden.service.php';
 
     $appAuth = new Auth();
     $appAuth -> verificarRol('Administrador');
 
     $app = new Orden();
-    $appServicio = new Servicio();
-    $ordenService = new OrdenService($app, $appServicio);
+    $ordenService = new OrdenService($app, new Servicio());
     
     $accion = $_GET['accion'] ?? 'read';
     $id = $_GET['id'] ?? null;
@@ -34,10 +32,13 @@
                     $alerta = ['mensaje' => $e->getMessage(), 'tipo' => 'error'];
                     if ($ordenOriginal) {
                         $datos = array_merge($ordenOriginal, $data);
-                        $datos['conceptos'] = $data['conceptos'] ?? [];
+                        $conceptosEnviados = $data['conceptos'] ?? [];
+                        $datos['conceptos'] = $ordenService->obtenerConceptos(
+                            $id,
+                            is_array($conceptosEnviados) ? $conceptosEnviados : []
+                        );
                         $datos['accion'] = 'update';
                         $datos['id_orden'] = $id;
-                        $servicios = $appServicio->getAll();
                         include_once __DIR__ . '/../templates/admin/orden/_form.php';
                     } else {
                         $ordens = $app->getAll();
@@ -47,9 +48,8 @@
             } else {
                 $datos = $app->getOne($id);
                 if ($datos) {
-                    $datos['conceptos'] = $app->getDetalles($id);
+                    $datos['conceptos'] = $ordenService->obtenerConceptos($id);
                     $datos['accion'] = 'update';
-                    $servicios = $appServicio->getAll();
                     include_once __DIR__ . '/../templates/admin/orden/_form.php';
                 } else {
                     $alerta = ['mensaje' => 'La orden seleccionada no existe.', 'tipo' => 'error'];
@@ -61,9 +61,8 @@
         case 'details':
             $datos = $app->getOne($id);
             if ($datos) {
-                $datos['conceptos'] = $app->getDetalles($id);
+                $datos['conceptos'] = $ordenService->obtenerConceptos($id);
                 $datos['accion'] = 'update';
-                $servicios = $appServicio->getAll();
                 include_once __DIR__ . '/../templates/admin/orden/_form.php';
             } else {
                 $alerta = ['mensaje' => 'La orden seleccionada no existe.', 'tipo' => 'error'];

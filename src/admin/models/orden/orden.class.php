@@ -48,6 +48,19 @@ class Orden extends GenericCRUD {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    function getServiciosCita($idOrden) {
+        $sql = "SELECT s.id_servicio, s.servicio, s.precio_base
+                FROM orden_servicio o
+                JOIN cita_servicio cs ON cs.id_cita = o.id_cita
+                JOIN servicio s ON s.id_servicio = cs.id_servicio
+                WHERE o.id_orden = :id_orden
+                ORDER BY cs.id_servicio";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':id_orden', (int) $idOrden, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     function actualizarConDetalles(int $idOrden, array $data): void {
         $ownsTransaction = !$this->db->inTransaction();
         if ($ownsTransaction) {
