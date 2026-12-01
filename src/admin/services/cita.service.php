@@ -30,11 +30,7 @@ class CitaService {
         $this->asegurarFechaNoPasada($data['fecha']);
         $data = $this->separarFechaHora($data);
 
-        if ($this->citas->existeCitaActivaEnHorario($data['fecha'], $data['hora'])) {
-            throw new ValidacionException([
-                'fecha' => 'Ya existe una cita activa en esa fecha y hora. Selecciona otro horario.',
-            ]);
-        }
+        $this->asegurarHorarioDisponible($data);
 
         $data['estatus'] = 'programada';
 
@@ -43,16 +39,7 @@ class CitaService {
                 ? $this->citas->createNew($data)
                 : $this->citas->createExist($data);
         } catch (PDOException $e) {
-            if (
-                $e->getCode() === '23505' &&
-                str_contains($e->getMessage(), 'uq_cita_fecha_hora_activa')
-            ) {
-                throw new ValidacionException([
-                    'fecha' => 'Ya existe una cita activa en esa fecha y hora. Selecciona otro horario.',
-                ]);
-            }
-
-            throw $e;
+            $this->convertirConflictoHorario($e);
         }
     }
 
@@ -60,7 +47,37 @@ class CitaService {
         $this->validarExistencia($id);
         CitaValidator::validar($data, true);
         $data = $this->separarFechaHora($data);
-        $this->citas->update($id, $data);
+        $this->asegurarHorarioDisponible($data, (int) $id);
+
+        try {
+            $this->citas->update($id, $data);
+        } catch (PDOException $e) {
+            $this->convertirConflictoHorario($e);
+        }
+    }
+
+    private function asegurarHorarioDisponible(array $data, ?int $idExcluir = null): void {
+        if (
+            ($data['estatus'] ?? 'programada') !== 'cancelada' &&
+            $this->citas->existeCitaActivaEnHorario($data['fecha'], $data['hora'], $idExcluir)
+        ) {
+            throw new ValidacionException([
+                'fecha' => 'Ya existe una cita activa en esa fecha y hora. Selecciona otro horario.',
+            ]);
+        }
+    }
+
+    private function convertirConflictoHorario(PDOException $e): void {
+        if (
+            $e->getCode() === '23505' &&
+            str_contains($e->getMessage(), 'uq_cita_fecha_hora_activa')
+        ) {
+            throw new ValidacionException([
+                'fecha' => 'Ya existe una cita activa en esa fecha y hora. Selecciona otro horario.',
+            ]);
+        }
+
+        throw $e;
     }
 
     private function separarFechaHora(array $data): array {

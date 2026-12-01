@@ -236,16 +236,20 @@ Class Cita extends genericCRUD{
         return $stmt->fetchColumn() > 0;
     }
 
-    function existeCitaActivaEnHorario(string $fecha, string $hora): bool {
+    function existeCitaActivaEnHorario(string $fecha, string $hora, ?int $idExcluir = null): bool {
         $sql = "SELECT 1
                 FROM cita
                 WHERE fecha = :fecha
                     AND hora = :hora
                     AND estatus <> 'cancelada'
+                    " . ($idExcluir === null ? '' : 'AND id_cita <> :id_excluir') . "
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':fecha', $fecha, PDO::PARAM_STR);
         $stmt->bindValue(':hora', $hora, PDO::PARAM_STR);
+        if ($idExcluir !== null) {
+            $stmt->bindValue(':id_excluir', $idExcluir, PDO::PARAM_INT);
+        }
         $stmt->execute();
         return $stmt->fetchColumn() !== false;
     }
