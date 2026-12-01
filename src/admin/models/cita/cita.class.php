@@ -72,29 +72,59 @@ Class Cita extends genericCRUD{
         $this->db->beginTransaction();
 
         try{
-            $sql = "INSERT INTO cliente (nombre, primer_apellido, segundo_apellido, telefono, correo) 
-                    VALUES (:nombre, :primer_apellido, :segundo_apellido, :telefono, :correo)";
-            $stmt = $this->db->prepare($sql);
-            $stmt->bindParam(':nombre', $data['nombre']);
-            $stmt->bindParam(':primer_apellido', $data['primer_apellido']);
-            $stmt->bindParam(':segundo_apellido', $data['segundo_apellido']);
-            $stmt->bindParam(':telefono', $data['telefono']);
-            $stmt->bindParam(':correo', $data['correo']);
+            $stmt = $this->db->prepare(
+                'SELECT id_vehiculo, id_cliente
+                 FROM vehiculo
+                 WHERE UPPER(matricula) = :matricula
+                 FOR UPDATE'
+            );
+            $stmt->bindValue(':matricula', strtoupper($data['matricula']), PDO::PARAM_STR);
             $stmt->execute();
+            $vehiculoExistente = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            $id_cliente = $this->db->lastInsertId();
+            if ($vehiculoExistente) {
+                $stmt = $this->db->prepare(
+                    'UPDATE cliente
+                     SET nombre = :nombre,
+                         primer_apellido = :primer_apellido,
+                         segundo_apellido = :segundo_apellido,
+                         telefono = :telefono,
+                         correo = :correo
+                     WHERE id_cliente = :id_cliente'
+                );
+                $stmt->bindValue(':nombre', $data['nombre'], PDO::PARAM_STR);
+                $stmt->bindValue(':primer_apellido', $data['primer_apellido'], PDO::PARAM_STR);
+                $stmt->bindValue(':segundo_apellido', $data['segundo_apellido'], PDO::PARAM_STR);
+                $stmt->bindValue(':telefono', $data['telefono'], PDO::PARAM_STR);
+                $stmt->bindValue(':correo', $data['correo'], PDO::PARAM_STR);
+                $stmt->bindValue(':id_cliente', (int) $vehiculoExistente['id_cliente'], PDO::PARAM_INT);
+                $stmt->execute();
+                $data['id_vehiculo'] = (int) $vehiculoExistente['id_vehiculo'];
+            } else {
+                $sql = "INSERT INTO cliente (nombre, primer_apellido, segundo_apellido, telefono, correo) 
+                        VALUES (:nombre, :primer_apellido, :segundo_apellido, :telefono, :correo)";
+                $stmt = $this->db->prepare($sql);
+                $stmt->bindValue(':nombre', $data['nombre'], PDO::PARAM_STR);
+                $stmt->bindValue(':primer_apellido', $data['primer_apellido'], PDO::PARAM_STR);
+                $stmt->bindValue(':segundo_apellido', $data['segundo_apellido'], PDO::PARAM_STR);
+                $stmt->bindValue(':telefono', $data['telefono'], PDO::PARAM_STR);
+                $stmt->bindValue(':correo', $data['correo'], PDO::PARAM_STR);
+                $stmt->execute();
 
-            $sql = "INSERT INTO vehiculo (matricula, marca, modelo, anio, id_cliente) 
-                    VALUES (:matricula, :marca, :modelo, :anio, :id_cliente)";
-            $stmt = $this->db->prepare($sql);
-            $stmt->bindParam(':matricula', $data['matricula']);
-            $stmt->bindParam(':marca', $data['marca']);
-            $stmt->bindParam(':modelo', $data['modelo']);
-            $stmt->bindParam(':anio', $data['anio']);
-            $stmt->bindParam(':id_cliente', $id_cliente, PDO::PARAM_INT);
-            $stmt->execute();
+                $idCliente = (int) $this->db->lastInsertId();
 
-            $data["id_vehiculo"] = $this->db->lastInsertId();
+                $sql = "INSERT INTO vehiculo (matricula, marca, modelo, anio, id_cliente) 
+                        VALUES (:matricula, :marca, :modelo, :anio, :id_cliente)";
+                $stmt = $this->db->prepare($sql);
+                $stmt->bindValue(':matricula', strtoupper($data['matricula']), PDO::PARAM_STR);
+                $stmt->bindValue(':marca', $data['marca'], PDO::PARAM_STR);
+                $stmt->bindValue(':modelo', $data['modelo'], PDO::PARAM_STR);
+                $stmt->bindValue(':anio', $data['anio'], PDO::PARAM_STR);
+                $stmt->bindValue(':id_cliente', $idCliente, PDO::PARAM_INT);
+                $stmt->execute();
+
+                $data['id_vehiculo'] = (int) $this->db->lastInsertId();
+            }
 
             $id_cita = parent::create($data)["id"];
 
@@ -188,31 +218,14 @@ Class Cita extends genericCRUD{
         }
     }
 
-    function generarOrden($id) {
-        $this->db->beginTransaction();
-        try { 
-            // Cambiar el estatus de la cita a 'atendida'
-            $sql = "UPDATE cita SET estatus = 'atendida' WHERE id_cita = :id";
-            $stmt = $this->db->prepare($sql);
-            $stmt->bindParam(':id', $id, PDO::PARAM_INT);
-            $stmt->execute();
-
-            $id_vehiculo = $this->getOne($id)['id_vehiculo'];
-            $id_empleado = $_SESSION['usuario']['id_empleado'];
-
-            // Insertar la nueva orden de servicio
-            $sql = "INSERT INTO orden_servicio(id_vehiculo, id_cita, id_empleado)
-                VALUES (:id_vehiculo, :id_cita, :id_empleado)";
-            $stmt = $this->db->prepare($sql);
-            $stmt->bindParam(':id_vehiculo', $id_vehiculo, PDO::PARAM_INT);
-            $stmt->bindParam(':id_cita', $id, PDO::PARAM_INT);
-            $stmt->bindParam(':id_empleado', $id_empleado, PDO::PARAM_INT);
-            $stmt->execute();
-            
-            $this->db->commit();
-        }catch (Exception $e) {
-            throw new Exception("Error al generar la orden: " . $e->getMessage());
-        }
+    function cancelarProgramada(int $id): bool {
+        $sql = "UPDATE cita
+                SET estatus = 'cancelada'
+                WHERE id_cita = :id AND estatus = 'programada'";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->rowCount() === 1;
     }
 
     function existeCita($id) {
@@ -221,6 +234,20 @@ Class Cita extends genericCRUD{
         $stmt->bindParam(':id', $id, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchColumn() > 0;
+    }
+
+    function existeCitaActivaEnHorario(string $fecha, string $hora): bool {
+        $sql = "SELECT 1
+                FROM cita
+                WHERE fecha = :fecha
+                    AND hora = :hora
+                    AND estatus <> 'cancelada'
+                LIMIT 1";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':fecha', $fecha, PDO::PARAM_STR);
+        $stmt->bindValue(':hora', $hora, PDO::PARAM_STR);
+        $stmt->execute();
+        return $stmt->fetchColumn() !== false;
     }
 }
 ?>

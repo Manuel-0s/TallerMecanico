@@ -34,6 +34,26 @@ class Orden extends GenericCRUD {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    function getDatosClienteOrden(int $idOrden) {
+        $sql = "SELECT
+                    c.nombre,
+                    c.primer_apellido,
+                    c.segundo_apellido,
+                    c.correo,
+                    v.matricula,
+                    v.marca,
+                    v.modelo,
+                    v.anio
+                FROM orden_servicio o
+                JOIN vehiculo v ON v.id_vehiculo = o.id_vehiculo
+                JOIN cliente c ON c.id_cliente = v.id_cliente
+                WHERE o.id_orden = :id_orden";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
     function getDetalles($idOrden) {
         if (!is_numeric($idOrden)) {
             return [];
@@ -83,14 +103,20 @@ class Orden extends GenericCRUD {
         }
         try {
             $stmt = $this->db->prepare(
-                'SELECT id_vehiculo FROM cita WHERE id_cita = :id_cita FOR UPDATE'
+                'SELECT id_vehiculo, estatus
+                 FROM cita
+                 WHERE id_cita = :id_cita
+                 FOR UPDATE'
             );
             $stmt->bindValue(':id_cita', $idCita, PDO::PARAM_INT);
             $stmt->execute();
-            $idVehiculo = $stmt->fetchColumn();
+            $cita = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            if ($idVehiculo === false) {
+            if (!$cita) {
                 throw new ReglaException('La cita seleccionada no existe.');
+            }
+            if ($cita['estatus'] === 'cancelada') {
+                throw new ReglaException('No se puede generar una orden para una cita cancelada.');
             }
 
             $stmt = $this->db->prepare(
@@ -100,6 +126,11 @@ class Orden extends GenericCRUD {
             $stmt->execute();
             $idExistente = $stmt->fetchColumn();
             if ($idExistente !== false) {
+                $stmt = $this->db->prepare(
+                    "UPDATE cita SET estatus = 'atendida' WHERE id_cita = :id_cita"
+                );
+                $stmt->bindValue(':id_cita', $idCita, PDO::PARAM_INT);
+                $stmt->execute();
                 if ($ownsTransaction) {
                     $this->db->commit();
                 }
@@ -112,7 +143,7 @@ class Orden extends GenericCRUD {
                  VALUES (CURRENT_TIMESTAMP, NULL, :id_vehiculo, :id_cita, :id_empleado)
                  RETURNING id_orden"
             );
-            $stmt->bindValue(':id_vehiculo', (int) $idVehiculo, PDO::PARAM_INT);
+            $stmt->bindValue(':id_vehiculo', (int) $cita['id_vehiculo'], PDO::PARAM_INT);
             $stmt->bindValue(':id_cita', $idCita, PDO::PARAM_INT);
             $stmt->bindValue(':id_empleado', $idEmpleado, PDO::PARAM_INT);
             $stmt->execute();
@@ -127,6 +158,12 @@ class Orden extends GenericCRUD {
                  WHERE cs.id_cita = :id_cita"
             );
             $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->bindValue(':id_cita', $idCita, PDO::PARAM_INT);
+            $stmt->execute();
+
+            $stmt = $this->db->prepare(
+                "UPDATE cita SET estatus = 'atendida' WHERE id_cita = :id_cita"
+            );
             $stmt->bindValue(':id_cita', $idCita, PDO::PARAM_INT);
             $stmt->execute();
 

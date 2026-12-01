@@ -41,6 +41,20 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     async function cambiarEstatus(id, nuevo, confirmar) {
+        if (confirmar && nuevo === 'atendida') {
+            const r = await Swal.fire({
+                title: '¿Atender la cita y generar la orden?',
+                text: 'Se creará la orden de trabajo y se enviará su folio al cliente.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Atender y generar',
+                cancelButtonText: 'Volver',
+                confirmButtonColor: '#198754',
+                reverseButtons: true
+            });
+            if (!r.isConfirmed) return false;
+        }
+
         if (confirmar && nuevo === 'cancelada') {
             const r = await Swal.fire({
                 title: '¿Cancelar esta cita?',
@@ -61,13 +75,24 @@ document.addEventListener("DOMContentLoaded", function () {
                 body: new URLSearchParams({ estatus: nuevo })
             });
             const data = await res.json();
-            if (!data.ok) throw new Error();
+            if (!data.ok) throw new Error(data.error || 'No se pudo actualizar la cita');
 
-            toast('success', nuevo === 'atendida' ? 'Cita marcada como atendida' : 'Cita cancelada');
+            if (nuevo === 'atendida') {
+                const folio = data.folio ? ` ${data.folio}` : '';
+                if (data.correo_enviado === false) {
+                    toast('warning', `Orden${folio} generada, pero no se pudo enviar el correo`);
+                } else if (data.existente) {
+                    toast('success', `Cita atendida. La orden${folio} ya existía`);
+                } else {
+                    toast('success', `Cita atendida. Orden${folio} generada y correo enviado`);
+                }
+            } else {
+                toast('success', 'Cita cancelada');
+            }
             calendar.refetchEvents(); // recarga calendario y panel
             return true;
         } catch (e) {
-            toast('error', 'No se pudo actualizar la cita');
+            toast('error', e.message || 'No se pudo actualizar la cita');
             return false;
         }
     }
@@ -93,16 +118,10 @@ document.addEventListener("DOMContentLoaded", function () {
                     <li class="py-1"><i class="fa-solid fa-car me-2"></i>${esc(p.marca)} ${esc(p.modelo)} · ${esc(p.anio)}</li>
                     ${servicios ? `<li class="py-1"><i class="fa-solid fa-wrench me-2"></i>${servicios}</li>` : ''}
                 </ul>
-                ${programada ? `
-                    <form action="/admin/orden.php?accion=generar" method="post" class="mt-3">
-                        <input type="hidden" name="id_cita" value="${esc(c.id)}">
-                        <button type="submit" class="btn btn-outline-primary">
-                            <i class="fa-solid fa-file-circle-plus me-1"></i>Generar orden
-                        </button>
-                    </form>` : ''}
+                ${programada ? '<p class="small text-secondary mt-3 mb-0">Al marcarla como atendida se generará la orden de trabajo y se enviará su folio al cliente.</p>' : ''}
             `,
             showConfirmButton: programada,
-            confirmButtonText: 'Marcar atendida',
+            confirmButtonText: 'Atender y generar orden',
             confirmButtonColor: '#198754',
             showDenyButton: programada,
             denyButtonText: 'Cancelar cita',
@@ -131,13 +150,7 @@ document.addEventListener("DOMContentLoaded", function () {
             .join(' ');
 
         const acciones = programada ? `
-            <form action="/admin/orden.php?accion=generar" method="post" class="d-inline">
-                <input type="hidden" name="id_cita" value="${esc(c.id)}">
-                <button type="submit" class="btn btn-outline-primary btn-sm" title="Generar orden">
-                    <i class="fa-solid fa-file-circle-plus"></i>
-                </button>
-            </form>
-            <button type="button" class="btn btn-outline-success btn-sm" data-accion="atender" data-id="${esc(c.id)}" title="Marcar atendida">
+            <button type="button" class="btn btn-outline-success btn-sm" data-accion="atender" data-id="${esc(c.id)}" title="Atender y generar orden">
                 <i class="fa-solid fa-check"></i>
             </button>
             <button type="button" class="btn btn-outline-danger btn-sm" data-accion="cancelar" data-id="${esc(c.id)}" title="Cancelar cita">

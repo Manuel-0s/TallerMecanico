@@ -80,8 +80,20 @@
             break;
         case 'success':
             try {
-                $citaService->generateOrder($id);
-                $alerta = ['mensaje' => 'Orden de trabajo generada correctamente.', 'tipo' => 'success'];
+                $resultado = $citaService->generateOrder($id);
+                $mensaje = $resultado['existente']
+                    ? 'La cita ya tiene una orden de trabajo.'
+                    : 'Orden de trabajo generada correctamente.';
+                if (!empty($resultado['folio'])) {
+                    $mensaje .= ' Folio: ' . $resultado['folio'] . '.';
+                }
+                if ($resultado['correo_enviado'] === false) {
+                    $mensaje .= ' No se pudo enviar el correo al cliente.';
+                }
+                $alerta = [
+                    'mensaje' => $mensaje,
+                    'tipo' => $resultado['correo_enviado'] === false || $resultado['existente'] ? 'warning' : 'success',
+                ];
                 require_once __DIR__ . '/../templates/admin/cita/index.php';
             } catch (ReglaException $e) {
                 $alerta = ['mensaje' => $e->getMessage(), 'tipo' => 'error'];

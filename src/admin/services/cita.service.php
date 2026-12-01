@@ -1,22 +1,59 @@
 <?php
 require_once __DIR__ . '/../models/cita/cita.class.php';
+require_once __DIR__ . '/../models/orden/orden.class.php';
+require_once __DIR__ . '/../models/vehiculo/vehiculo.class.php';
+require_once __DIR__ . '/../models/servicio/servicios.class.php';
 require_once __DIR__ . '/../validators/cita.validator.php';
 require_once __DIR__ . '/../exceptions/exeptions.php';
+require_once __DIR__ . '/orden.service.php';
 
 class CitaService {
     public function __construct(private Cita $citas) {}
 
     public function agendar(array $data, string $tipoRegistro): void {
-        $this->validarExistencia($data['id_cita'] ?? null);
-        CitaValidator::validar($data);
+        if (!in_array($tipoRegistro, ['nuevo', 'existente'], true)) {
+            throw new ValidacionException(['tipo_registro' => 'El tipo de registro no es válido.']);
+        }
+
+        if ($tipoRegistro === 'nuevo') {
+            foreach (['nombre', 'primer_apellido', 'segundo_apellido', 'telefono', 'correo', 'matricula', 'marca', 'modelo', 'anio', 'observaciones'] as $campo) {
+                if (is_string($data[$campo] ?? null)) {
+                    $data[$campo] = trim($data[$campo]);
+                }
+            }
+            if (is_string($data['matricula'] ?? null)) {
+                $data['matricula'] = strtoupper($data['matricula']);
+            }
+        }
+
+        CitaValidator::validar($data, false, $tipoRegistro === 'nuevo');
         $this->asegurarFechaNoPasada($data['fecha']);
         $data = $this->separarFechaHora($data);
 
+        if ($this->citas->existeCitaActivaEnHorario($data['fecha'], $data['hora'])) {
+            throw new ValidacionException([
+                'fecha' => 'Ya existe una cita activa en esa fecha y hora. Selecciona otro horario.',
+            ]);
+        }
+
         $data['estatus'] = 'programada';
 
-        $tipoRegistro === 'nuevo'
-            ? $this->citas->createNew($data)
-            : $this->citas->createExist($data);
+        try {
+            $tipoRegistro === 'nuevo'
+                ? $this->citas->createNew($data)
+                : $this->citas->createExist($data);
+        } catch (PDOException $e) {
+            if (
+                $e->getCode() === '23505' &&
+                str_contains($e->getMessage(), 'uq_cita_fecha_hora_activa')
+            ) {
+                throw new ValidacionException([
+                    'fecha' => 'Ya existe una cita activa en esa fecha y hora. Selecciona otro horario.',
+                ]);
+            }
+
+            throw $e;
+        }
     }
 
     public function actualizar(mixed $id, array $data): void {
@@ -49,12 +86,21 @@ class CitaService {
     }
     
 
-    function generateOrder($id): void {
-        $this->validarExistencia($id);
-        try {
-            $this->citas->generarOrden($id);
-        } catch (Exception $e) {
-            throw new ReglaException('No se pudo generar la orden de trabajo: ' . $e->getMessage());
+    public function generateOrder($id): array {
+        $id = $this->validarExistencia($id);
+        $ordenService = new OrdenService(
+            new Orden(),
+            new Vehiculo(),
+            new Servicio(),
+            $this->citas
+        );
+        return $ordenService->generarDesdeCita($id, $_SESSION['usuario']['id_empleado'] ?? null);
+    }
+
+    public function cancelar(mixed $id): void {
+        $id = $this->validarExistencia($id);
+        if (!$this->citas->cancelarProgramada($id)) {
+            throw new ReglaException('Solo se pueden cancelar citas que siguen programadas.');
         }
     }
 

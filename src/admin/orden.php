@@ -36,9 +36,19 @@ switch ($accion) {
 
         try {
             $resultado = $ordenService->generarDesdeCita($_POST['id_cita'], $idEmpleado);
-            $_SESSION['alerta'] = $resultado['existente']
-                ? ['mensaje' => 'La cita ya tiene una orden. Se abrió la orden existente.', 'tipo' => 'warning']
-                : ['mensaje' => 'La orden se generó correctamente desde la cita.', 'tipo' => 'success'];
+            $mensaje = $resultado['existente']
+                ? 'La cita ya tiene una orden.'
+                : 'La orden se generó correctamente desde la cita.';
+            if (!empty($resultado['folio'])) {
+                $mensaje .= ' Folio: ' . $resultado['folio'] . '.';
+            }
+            if ($resultado['correo_enviado'] === false) {
+                $mensaje .= ' No se pudo enviar el correo al cliente.';
+            }
+            $_SESSION['alerta'] = [
+                'mensaje' => $mensaje,
+                'tipo' => $resultado['correo_enviado'] === false || $resultado['existente'] ? 'warning' : 'success',
+            ];
             header('Location: orden.php?accion=ver&id=' . $resultado['id_orden']);
             exit;
         } catch (ReglaException $e) {
@@ -49,9 +59,16 @@ switch ($accion) {
 
     case 'terminar':
         try {
-            $idOrden = $ordenService->terminar($id);
-            $_SESSION['alerta'] = ['mensaje' => 'La reparación se marcó como terminada.', 'tipo' => 'success'];
-            header('Location: orden.php?accion=ver&id=' . $idOrden);
+            $resultado = $ordenService->terminar($id);
+            $mensaje = 'La reparación se marcó como terminada.';
+            if (!$resultado['correo_enviado']) {
+                $mensaje .= ' No se pudo enviar el aviso al cliente.';
+            }
+            $_SESSION['alerta'] = [
+                'mensaje' => $mensaje,
+                'tipo' => $resultado['correo_enviado'] ? 'success' : 'warning',
+            ];
+            header('Location: orden.php?accion=ver&id=' . $resultado['id_orden']);
             exit;
         } catch (ReglaException $e) {
             $_SESSION['alerta'] = ['mensaje' => $e->getMessage(), 'tipo' => 'error'];

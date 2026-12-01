@@ -1,7 +1,11 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 require_once '../../models/cita/cita.class.php';
+require_once '../../models/orden/orden.class.php';
+require_once '../../models/vehiculo/vehiculo.class.php';
+require_once '../../models/servicio/servicios.class.php';
 require_once '../../services/cita.service.php';
+require_once '../../services/orden.service.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -19,6 +23,7 @@ if (!in_array('Administrador', $_SESSION['roles'] ?? [], true)) {
 
 $app = new Cita();
 $citaService = new CitaService($app);
+$ordenService = new OrdenService(new Orden(), new Vehiculo(), new Servicio(), $app);
 $accion = $_SERVER['REQUEST_METHOD'];
 $id = $_GET['id'] ?? null;
 $datos = [];
@@ -33,8 +38,28 @@ $colores = [
 switch ($accion) {
     case 'POST':
         if (isset($_POST['estatus'])) {
-            $ok = $app->generarOrden($id, $_POST['estatus']);
-            echo json_encode(['ok' => $ok], JSON_UNESCAPED_UNICODE);
+            try {
+                if ($_POST['estatus'] === 'atendida') {
+                    $resultado = $ordenService->generarDesdeCita(
+                        $id,
+                        $_SESSION['usuario']['id_empleado'] ?? null
+                    );
+                    echo json_encode([
+                        'ok' => true,
+                        'folio' => $resultado['folio'],
+                        'existente' => $resultado['existente'],
+                        'correo_enviado' => $resultado['correo_enviado'],
+                    ], JSON_UNESCAPED_UNICODE);
+                } elseif ($_POST['estatus'] === 'cancelada') {
+                    $citaService->cancelar($id);
+                    echo json_encode(['ok' => true], JSON_UNESCAPED_UNICODE);
+                } else {
+                    throw new ValidacionException(['estatus' => 'El estatus solicitado no es válido.']);
+                }
+            } catch (ReglaException $e) {
+                http_response_code(422);
+                echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+            }
             exit;
         }
 

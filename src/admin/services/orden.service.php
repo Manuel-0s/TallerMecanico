@@ -2,15 +2,23 @@
 require_once __DIR__ . '/../models/orden/orden.class.php';
 require_once __DIR__ . '/../models/vehiculo/vehiculo.class.php';
 require_once __DIR__ . '/../models/servicio/servicios.class.php';
+require_once __DIR__ . '/../models/cita/cita.class.php';
 require_once __DIR__ . '/../validators/orden.validator.php';
 require_once __DIR__ . '/../exceptions/exeptions.php';
+require_once __DIR__ . '/../../helpers/mail.php';
+require_once __DIR__ . '/../../helpers/emailTemplate.php';
 
 class OrdenService {
+    private Cita $citas;
+
     public function __construct(
         private Orden $ordenes,
         private Vehiculo $vehiculos,
-        private Servicio $servicios
-    ) {}
+        private Servicio $servicios,
+        ?Cita $citas = null
+    ) {
+        $this->citas = $citas ?? new Cita();
+    }
 
     public function obtenerCatalogos(): array {
         return $this->ordenes->getCatalogos();
@@ -30,10 +38,23 @@ class OrdenService {
     }
 
     public function generarDesdeCita(mixed $idCita, mixed $idEmpleado): array {
-        return $this->ordenes->generarDesdeCita(
-            OrdenValidator::validarIdCita($idCita),
+        $idCita = OrdenValidator::validarIdCita($idCita);
+        $resultado = $this->ordenes->generarDesdeCita(
+            $idCita,
             OrdenValidator::validarIdEmpleado($idEmpleado)
         );
+        $orden = $this->ordenes->getOne($resultado['id_orden']);
+        if (!$orden) {
+            throw new ReglaException('La orden se generó, pero no se pudieron recuperar sus datos.');
+        }
+
+        $resultado['folio'] = $orden['folio'] ?? null;
+        $resultado['correo_enviado'] = null;
+        if (!$resultado['existente']) {
+            $resultado['correo_enviado'] = $this->enviarCorreoOrden($idCita, $orden);
+        }
+
+        return $resultado;
     }
 
     public function create(array $data, mixed $idEmpleado): int {
@@ -67,10 +88,13 @@ class OrdenService {
         }
     }
 
-    public function terminar(mixed $idOrden): int {
+    public function terminar(mixed $idOrden): array {
         $idOrden = OrdenValidator::validarIdOrden($idOrden);
         $this->ordenes->terminar($idOrden);
-        return $idOrden;
+        return [
+            'id_orden' => $idOrden,
+            'correo_enviado' => $this->enviarCorreoAutoListo($idOrden),
+        ];
     }
 
     public function validarExistencia(mixed $idOrden): int {
@@ -99,5 +123,92 @@ class OrdenService {
         return in_array($estatus, ['terminada', 'entregada'], true)
             ? date('Y-m-d H:i:s')
             : null;
+    }
+
+    private function enviarCorreoOrden(int $idCita, array $orden): bool {
+        $cita = $this->citas->getDetalle($idCita);
+        $correo = $cita['correo'] ?? null;
+        $folio = trim((string) ($orden['folio'] ?? ''));
+        if (
+            !$cita ||
+            !is_string($correo) ||
+            filter_var($correo, FILTER_VALIDATE_EMAIL) === false ||
+            $folio === ''
+        ) {
+            error_log('No se pudo enviar el correo de la orden: faltan el correo del cliente o el folio.');
+            return false;
+        }
+
+        $nombre = trim(implode(' ', array_filter([
+            $cita['nombre'] ?? '',
+            $cita['primer_apellido'] ?? '',
+            $cita['segundo_apellido'] ?? '',
+        ], static fn($parte): bool => is_string($parte) && $parte !== '')));
+        $vehiculo = trim(implode(' ', array_filter([
+            $cita['marca'] ?? '',
+            $cita['modelo'] ?? '',
+            $cita['anio'] ?? '',
+        ], static fn($parte): bool => is_string($parte) && $parte !== '')));
+        $servicios = array_column($this->citas->getServiciosDetalle($idCita), 'servicio');
+
+        $enviado = (new Mail())->enviar(
+            [$correo],
+            'Orden de trabajo ' . $folio . ' - Taller Mecánico',
+            plantillaOrdenCreada(
+                $nombre,
+                $folio,
+                $vehiculo,
+                (string) ($cita['matricula'] ?? ''),
+                $servicios
+            )
+        );
+        if (!$enviado) {
+            error_log('No se pudo enviar el correo de la orden de trabajo ' . $folio . '.');
+        }
+
+        return $enviado;
+    }
+
+    private function enviarCorreoAutoListo(int $idOrden): bool {
+        $datos = $this->ordenes->getDatosClienteOrden($idOrden);
+        if (!is_array($datos)) {
+            error_log('No se pudo enviar el aviso de auto listo: no se encontraron los datos del cliente.');
+            return false;
+        }
+
+        $correo = $datos['correo'] ?? null;
+        if (
+            !is_string($correo) ||
+            filter_var($correo, FILTER_VALIDATE_EMAIL) === false
+        ) {
+            error_log('No se pudo enviar el aviso de auto listo: falta un correo válido del cliente.');
+            return false;
+        }
+
+        $nombre = trim(implode(' ', array_filter([
+            $datos['nombre'] ?? '',
+            $datos['primer_apellido'] ?? '',
+            $datos['segundo_apellido'] ?? '',
+        ], static fn($parte): bool => is_string($parte) && $parte !== '')));
+        $vehiculo = trim(implode(' ', array_filter([
+            $datos['marca'] ?? '',
+            $datos['modelo'] ?? '',
+            $datos['anio'] ?? '',
+        ], static fn($parte): bool => is_string($parte) && $parte !== '')));
+
+        $enviado = (new Mail())->enviar(
+            [$correo],
+            '¡Tu auto está listo! - Taller Mecánico',
+            plantillaAutoListo(
+                $nombre,
+                $vehiculo,
+                (string) ($datos['matricula'] ?? '')
+            )
+        );
+        if (!$enviado) {
+            error_log('No se pudo enviar el aviso de auto listo para la orden ' . $idOrden . '.');
+        }
+
+        return $enviado;
     }
 }
