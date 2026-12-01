@@ -36,16 +36,6 @@ body {
 /* ---------- Hero ---------- */
 .hero {
     padding: 5rem 0 6rem;
-    background:
-        radial-gradient(60rem 30rem at 85% -10%, rgba(13, 110, 253, 0.12), transparent 60%),
-        radial-gradient(40rem 25rem at -10% 10%, rgba(25, 135, 84, 0.08), transparent 60%);
-}
-
-.text-gradient {
-    background: linear-gradient(90deg, var(--brand), #6610f2);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
 }
 
 .hero-visual {
@@ -145,13 +135,13 @@ body {
     font-size: 1.4rem;
     font-weight: 700;
     color: #fff;
-    background: linear-gradient(135deg, var(--brand), #6610f2);
+    background-color: var(--brand);
     box-shadow: 0 0.5rem 1rem rgba(13, 110, 253, 0.3);
 }
 
 /* ---------- CTA ---------- */
 .cta-banner {
-    background: linear-gradient(135deg, var(--brand-dark), var(--brand) 60%, #6610f2);
+    background-color: var(--brand-dark);
     box-shadow: 0 1.5rem 3rem rgba(13, 110, 253, 0.25);
 }
 

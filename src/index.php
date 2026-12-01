@@ -21,11 +21,8 @@ include __DIR__ . '/templates/public/header.php';
     <div class="container">
         <div class="row align-items-center g-5">
             <div class="col-lg-6" data-aos="fade-right">
-                <span class="badge hero-badge rounded-pill px-3 py-2 mb-3">
-                    <i class="fa-solid fa-wrench me-1"></i> Taller automotriz en Celaya
-                </span>
                 <h1 class="display-4 fw-bold mb-3">
-                    Tu auto en las mejores manos, <span class="text-gradient">sin sorpresas</span>
+                    Tu auto en las mejores manos, sin sorpresas
                 </h1>
                 <p class="lead text-secondary mb-4">
                     Reparación, mantenimiento y lavado con diagnósticos honestos,
@@ -43,18 +40,9 @@ include __DIR__ . '/templates/public/header.php';
 
             <div class="col-lg-6" data-aos="fade-left">
                 <div class="hero-visual">
-                    <img src="/assets/images/public/home/service-repair.jpg"
+                    <img src="/assets/images/public/home/service-repair.webp"
                          alt="Mecánico revisando un vehículo"
                          class="img-fluid w-100 rounded-4 shadow-lg object-fit-cover">
-                    <div class="hero-float bg-white shadow p-3 d-flex align-items-center gap-3">
-                        <span class="icon-circle icon-circle-sm bg-success-subtle text-success">
-                            <i class="fa-solid fa-shield-halved"></i>
-                        </span>
-                        <div class="lh-sm">
-                            <strong class="d-block">Garantía por escrito</strong>
-                            <small class="text-secondary">En cada reparación</small>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -177,7 +165,6 @@ include __DIR__ . '/templates/public/header.php';
     </div>
 </section>
 
-<!-- ============ CÓMO TRABAJAMOS ============ -->
 <section class="section bg-light">
     <div class="container">
         <div class="text-center mb-5" data-aos="fade-up">
