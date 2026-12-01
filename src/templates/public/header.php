@@ -41,15 +41,8 @@ $activo = fn(string $clave) => $paginaActual === $clave ? 'active' : '';
                             <a class="nav-link <?= $activo('inicio') ?>" href="/index.php">Inicio</a>
                         </li>
 
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle <?= $activo('servicios') ?>" href="#" role="button"
-                               data-bs-toggle="dropdown" aria-expanded="false">Servicios</a>
-                            <ul class="dropdown-menu border-0 shadow-sm rounded-3">
-                                <li><a class="dropdown-item" href="/pages/service-repair.php">Reparación</a></li>
-                                <li><a class="dropdown-item" href="/pages/service-maintenance.php">Mantenimiento</a></li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" href="/pages/service-car-wash.php">Lavado</a></li>
-                            </ul>
+                        <li class="nav-item">
+                            <a class="nav-link <?= $activo('servicios') ?>" href="/pages/service-repair.php">Servicios</a>
                         </li>
 
                         <li class="nav-item dropdown">
@@ -68,9 +61,6 @@ $activo = fn(string $clave) => $paginaActual === $clave ? 'active' : '';
                     </ul>
 
                     <div class="d-flex gap-2">
-                        <a href="/admin/login.php" class="btn btn-link text-decoration-none text-secondary">
-                            <i class="fa-solid fa-right-to-bracket me-1"></i>Acceso
-                        </a>
                         <a href="/pages/appointment.php" class="btn btn-primary rounded-pill px-4">
                             <i class="fa-regular fa-calendar-check me-1"></i>Agendar cita
                         </a>

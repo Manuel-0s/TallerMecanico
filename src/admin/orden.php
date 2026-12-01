@@ -47,6 +47,18 @@ switch ($accion) {
             exit;
         }
 
+    case 'terminar':
+        try {
+            $idOrden = $ordenService->terminar($id);
+            $_SESSION['alerta'] = ['mensaje' => 'La reparación se marcó como terminada.', 'tipo' => 'success'];
+            header('Location: orden.php?accion=ver&id=' . $idOrden);
+            exit;
+        } catch (ReglaException $e) {
+            $_SESSION['alerta'] = ['mensaje' => $e->getMessage(), 'tipo' => 'error'];
+            header('Location: orden.php');
+            exit;
+        }
+
     case 'create':
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['enviar'])) {
             $data = is_array($_POST['data'] ?? null) ? $_POST['data'] : [];
@@ -79,6 +91,13 @@ switch ($accion) {
             $ordens = $app->getAll();
             $plantilla = __DIR__ . '/../templates/admin/orden/index.php';
             break;
+        }
+        try {
+            $ordenService->validarEditable($ordenOriginal);
+        } catch (ReglaException $e) {
+            $_SESSION['alerta'] = ['mensaje' => $e->getMessage(), 'tipo' => 'error'];
+            header('Location: orden.php?accion=ver&id=' . (int) $ordenOriginal['id_orden']);
+            exit;
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['enviar'])) {

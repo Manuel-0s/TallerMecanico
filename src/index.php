@@ -12,7 +12,6 @@ $slides = array_chunk($servicios, 3);
 
 $titulo = 'Inicio';
 $paginaActual = 'inicio';
-
 $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
 include __DIR__ . '/templates/public/header.php';

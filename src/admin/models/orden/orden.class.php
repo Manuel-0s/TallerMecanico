@@ -183,12 +183,17 @@ class Orden extends GenericCRUD {
         }
         try {
             $stmt = $this->db->prepare(
-                'SELECT id_orden FROM orden_servicio WHERE id_orden = :id_orden FOR UPDATE'
+                'SELECT id_orden, estatus FROM orden_servicio WHERE id_orden = :id_orden FOR UPDATE'
             );
             $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
             $stmt->execute();
-            if (!$stmt->fetchColumn()) {
+            $orden = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$orden) {
                 throw new ReglaException('La orden seleccionada no existe.');
+            }
+            // Recheck under the row lock so a concurrent completion cannot be overwritten.
+            if (in_array($orden['estatus'], ['terminada', 'entregada'], true)) {
+                throw new ReglaException('No se puede modificar una orden cerrada.');
             }
 
             $stmt = $this->db->prepare(
@@ -217,6 +222,46 @@ class Orden extends GenericCRUD {
                 $this->db->commit();
             }
             return $stmt->rowCount();
+        } catch (Throwable $e) {
+            if ($ownsTransaction && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    function terminar(int $idOrden): void {
+        $ownsTransaction = !$this->db->inTransaction();
+        if ($ownsTransaction) {
+            $this->db->beginTransaction();
+        }
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT estatus FROM orden_servicio WHERE id_orden = :id_orden FOR UPDATE'
+            );
+            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->execute();
+            $estatus = $stmt->fetchColumn();
+
+            if ($estatus === false) {
+                throw new ReglaException('La orden seleccionada no existe.');
+            }
+            if (in_array($estatus, ['terminada', 'entregada'], true)) {
+                throw new ReglaException('La orden ya está cerrada.');
+            }
+
+            $stmt = $this->db->prepare(
+                "UPDATE orden_servicio
+                 SET estatus = 'terminada',
+                     fecha_cierre = COALESCE(fecha_cierre, CURRENT_TIMESTAMP)
+                 WHERE id_orden = :id_orden"
+            );
+            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->execute();
+
+            if ($ownsTransaction) {
+                $this->db->commit();
+            }
         } catch (Throwable $e) {
             if ($ownsTransaction && $this->db->inTransaction()) {
                 $this->db->rollBack();

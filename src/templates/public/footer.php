@@ -9,19 +9,14 @@
                         <h5 class="fw-bold mb-0 text-white">Taller Mecánico</h5>
                     </div>
                     <p class="footer-text small mb-4">
-                        Mantenimiento automotriz preventivo y correctivo con refacciones garantizadas.
+                        Servicios automotrices con diagnósticos claros y refacciones garantizadas.
                     </p>
-                    <a href="/pages/appointment.php" class="btn btn-primary rounded-pill px-4">
-                        Agendar cita
-                    </a>
                 </div>
 
                 <div class="col-6 col-lg-2 offset-lg-1">
                     <h6 class="fw-bold text-white mb-3">Servicios</h6>
                     <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
-                        <li><a href="/pages/service-repair.php" class="footer-link">Reparación</a></li>
-                        <li><a href="/pages/service-maintenance.php" class="footer-link">Mantenimiento</a></li>
-                        <li><a href="/pages/service-car-wash.php" class="footer-link">Lavado</a></li>
+                        <li><a href="/pages/service-repair.php" class="footer-link">Catálogo de servicios</a></li>
                     </ul>
                 </div>
 
@@ -48,7 +43,12 @@
 
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
                 <small class="footer-text">&copy; <?= date('Y') ?> Taller Mecánico. Todos los derechos reservados.</small>
-                <a href="/pages/privacy.php" class="footer-link small">Política de Privacidad</a>
+                <div class="d-flex align-items-center gap-3">
+                    <a href="/pages/privacy.php" class="footer-link small">Política de Privacidad</a>
+                    <a href="/admin/login.php" class="footer-link small d-inline-flex align-items-center gap-1">
+                        <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>Acceso
+                    </a>
+                </div>
             </div>
         </div>
     </footer>

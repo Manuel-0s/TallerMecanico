@@ -2,6 +2,7 @@
 $datos = $datos ?? [];
 $conceptos = is_array($datos['conceptos'] ?? null) ? $datos['conceptos'] : [];
 $e = static fn($valor) => htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
+$ordenCerrada = in_array($datos['estatus'] ?? '', ['terminada', 'entregada'], true);
 $fecha = static function ($valor): string {
     if (!$valor) {
         return '—';
@@ -23,9 +24,21 @@ foreach ($conceptos as $concepto) {
         </div>
         <div class="d-flex gap-2 orden-no-print">
             <a href="orden.php" class="btn btn-outline-secondary">Volver</a>
-            <a href="orden.php?accion=update&id=<?= (int) $datos['id_orden'] ?>" class="btn btn-primary">
-                <i class="fa-solid fa-pen-to-square me-1"></i> Editar
-            </a>
+            <?php if (!$ordenCerrada): ?>
+                <a href="orden.php?accion=terminar&amp;id=<?= (int) $datos['id_orden'] ?>"
+                    class="btn btn-success js-confirmar"
+                    data-titulo="¿Terminar esta reparación?"
+                    data-mensaje="La orden se marcará como terminada y se registrará la fecha de cierre."
+                    data-icono="warning"
+                    data-confirmar="Sí, terminar">
+                    <i class="fa-solid fa-check me-1"></i> Terminar reparación
+                </a>
+            <?php endif; ?>
+            <?php if (!$ordenCerrada): ?>
+                <a href="orden.php?accion=update&id=<?= (int) $datos['id_orden'] ?>" class="btn btn-primary">
+                    <i class="fa-solid fa-pen-to-square me-1"></i> Editar
+                </a>
+            <?php endif; ?>
         </div>
     </div>
 

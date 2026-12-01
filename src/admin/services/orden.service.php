@@ -51,6 +51,7 @@ class OrdenService {
     public function update(mixed $idOrden, array $data): void {
         $idOrden = $this->validarExistencia($idOrden);
         $orden = $this->ordenes->getOne($idOrden);
+        $this->validarEditable($orden);
         if ($orden['id_cita'] !== null) {
             $data['id_vehiculo'] = $orden['id_vehiculo'];
         }
@@ -58,6 +59,18 @@ class OrdenService {
         $datosValidados = OrdenValidator::validar($data, $this->obtenerCatalogos());
         $this->validarRelaciones($datosValidados);
         $this->ordenes->update($idOrden, $datosValidados);
+    }
+
+    public function validarEditable(array $orden): void {
+        if (in_array($orden['estatus'], ['terminada', 'entregada'], true)) {
+            throw new ReglaException('No se puede modificar una orden cerrada.');
+        }
+    }
+
+    public function terminar(mixed $idOrden): int {
+        $idOrden = OrdenValidator::validarIdOrden($idOrden);
+        $this->ordenes->terminar($idOrden);
+        return $idOrden;
     }
 
     public function validarExistencia(mixed $idOrden): int {
