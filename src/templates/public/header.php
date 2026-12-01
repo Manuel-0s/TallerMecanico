@@ -58,6 +58,10 @@ $activo = fn(string $clave) => $paginaActual === $clave ? 'active' : '';
                         <li class="nav-item">
                             <a class="nav-link <?= $activo('contacto') ?>" href="/pages/contact.php">Contacto</a>
                         </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link <?= $activo('orden') ?>" href="/pages/order-status.php">Consultar orden</a>
+                        </li>
                     </ul>
 
                     <div class="d-flex gap-2">

@@ -54,6 +54,28 @@ class Orden extends GenericCRUD {
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
+    function getSeguimientoPorFolio(string $folio) {
+        $sql = "SELECT
+                    o.id_orden,
+                    o.folio,
+                    o.fecha_ingreso,
+                    o.fecha_cierre,
+                    o.kilometraje,
+                    o.estatus,
+                    v.matricula,
+                    v.marca,
+                    v.modelo,
+                    v.anio
+                FROM orden_servicio o
+                JOIN vehiculo v ON v.id_vehiculo = o.id_vehiculo
+                WHERE UPPER(o.folio) = UPPER(:folio)
+                LIMIT 1";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue(':folio', $folio, PDO::PARAM_STR);
+        $stmt->execute();
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
     function getDetalles($idOrden) {
         if (!is_numeric($idOrden)) {
             return [];

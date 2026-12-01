@@ -37,6 +37,26 @@ class OrdenService {
         return $this->ordenes->getDetalles($idOrden);
     }
 
+    public function consultarPorFolio(mixed $folio): ?array {
+        if (!is_string($folio)) {
+            throw new ValidacionException(['folio' => 'Ingresa un folio válido.']);
+        }
+
+        $folio = trim($folio);
+        if ($folio === '' || mb_strlen($folio) > 80) {
+            throw new ValidacionException(['folio' => 'Ingresa un folio válido.']);
+        }
+
+        $orden = $this->ordenes->getSeguimientoPorFolio($folio);
+        if (!$orden) {
+            return null;
+        }
+
+        $orden['conceptos'] = $this->ordenes->getDetalles((int) $orden['id_orden']);
+
+        return $orden;
+    }
+
     public function generarDesdeCita(mixed $idCita, mixed $idEmpleado): array {
         $idCita = OrdenValidator::validarIdCita($idCita);
         $resultado = $this->ordenes->generarDesdeCita(
