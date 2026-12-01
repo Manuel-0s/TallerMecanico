@@ -150,11 +150,10 @@ class Orden extends GenericCRUD {
         try {
             $stmt = $this->db->prepare(
                 'INSERT INTO orden_servicio
-                    (fecha_ingreso, fecha_cierre, kilometraje, estatus, id_vehiculo, id_cita, id_empleado)
-                 VALUES (:fecha_ingreso, :fecha_cierre, :kilometraje, :estatus, :id_vehiculo, NULL, :id_empleado)
+                    (fecha_cierre, kilometraje, estatus, id_vehiculo, id_cita, id_empleado)
+                 VALUES (:fecha_cierre, :kilometraje, :estatus, :id_vehiculo, NULL, :id_empleado)
                  RETURNING id_orden'
             );
-            $stmt->bindValue(':fecha_ingreso', $data['fecha_ingreso'], PDO::PARAM_STR);
             $stmt->bindValue(':fecha_cierre', $data['fecha_cierre'], $data['fecha_cierre'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
             $stmt->bindValue(':kilometraje', $data['kilometraje'], $data['kilometraje'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
             $stmt->bindValue(':estatus', $data['estatus'], PDO::PARAM_STR);

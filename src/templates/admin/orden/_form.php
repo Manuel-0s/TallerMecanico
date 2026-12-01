@@ -10,17 +10,28 @@ $accion    = $datos['accion'] ?? 'create';
 $idOrden   = $datos['id_orden'] ?? $_GET['id'] ?? '';
 $e = fn($v) => htmlspecialchars(is_scalar($v) ? (string) $v : '', ENT_QUOTES, 'UTF-8');
 
-$estatusActual = $datos['estatus'] ?? ($estatuses[0] ?? '');
-$fechaIngresoDato = $datos['fecha_ingreso'] ?? null;
-if (is_string($fechaIngresoDato) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $fechaIngresoDato)) {
-    $fechaIngreso = $fechaIngresoDato;
-} else {
-    $timestampIngreso = is_string($fechaIngresoDato) && $fechaIngresoDato !== ''
-        ? strtotime($fechaIngresoDato)
-        : false;
-    $fechaIngreso = $timestampIngreso === false
-        ? date('Y-m-d\TH:i')
-        : date('Y-m-d\TH:i', $timestampIngreso);
+// Etiquetas legibles (con acentos) para los valores del enum tipo_cargo.
+$etiquetasTipo = [
+    'servicio'  => 'Servicio',
+    'refaccion' => 'Refacción',
+    'mano_obra' => 'Mano de obra',
+];
+$etiquetaTipo = fn($valor) => $etiquetasTipo[$valor] ?? ucfirst(str_replace('_', ' ', (string) $valor));
+
+$estatusActual = $datos['estatus'] ?? OrdenValidator::ESTATUS_INICIAL;
+$fechaIngreso = '';
+if ($accion === 'update') {
+    $fechaIngresoDato = $datos['fecha_ingreso'] ?? null;
+    if (is_string($fechaIngresoDato) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $fechaIngresoDato)) {
+        $fechaIngreso = $fechaIngresoDato;
+    } else {
+        $timestampIngreso = is_string($fechaIngresoDato) && $fechaIngresoDato !== ''
+            ? strtotime($fechaIngresoDato)
+            : false;
+        $fechaIngreso = $timestampIngreso === false
+            ? date('Y-m-d\TH:i')
+            : date('Y-m-d\TH:i', $timestampIngreso);
+    }
 }
 ?>
 
@@ -42,10 +53,10 @@ if (is_string($fechaIngresoDato) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$
 
         <div class="card-body p-4 p-md-5">
 
-            <!-- DATOS DE LA ORDEN -->
+            <!-- DATOS DE LA ORDEN: 4 campos en una sola fila (xl) o 2x2 (md) -->
             <h6 class="text-uppercase text-secondary fw-bold small mb-3">Datos de la orden</h6>
             <div class="row g-3 mb-4">
-                <div class="col-md-6">
+                <div class="col-12 col-md-6 col-xl-4">
                     <label for="id_vehiculo" class="form-label text-secondary">Vehículo <span class="text-danger">*</span></label>
                     <?php if (!empty($datos['id_cita'])): ?>
                         <?php $vehiculoTexto = $datos['vehiculo_texto'] ?? 'Vehículo de la cita'; ?>
@@ -91,13 +102,16 @@ if (is_string($fechaIngresoDato) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$
                         </select>
                     <?php endif; ?>
                 </div>
-                <div class="col-md-4">
-                    <label for="fecha_ingreso" class="form-label text-secondary">Fecha de ingreso <span class="text-danger">*</span></label>
-                    <input type="datetime-local" name="data[fecha_ingreso]" value="<?= $e($fechaIngreso) ?>"
-                           class="form-control bg-light" id="fecha_ingreso" required>
-                </div>
 
-                <div class="col-md-4">
+                <?php if ($accion === 'update'): ?>
+                    <div class="col-12 col-md-6 col-xl-3">
+                        <label for="fecha_ingreso" class="form-label text-secondary">Fecha de ingreso <span class="text-danger">*</span></label>
+                        <input type="datetime-local" name="data[fecha_ingreso]" value="<?= $e($fechaIngreso) ?>"
+                               class="form-control bg-light" id="fecha_ingreso" required>
+                    </div>
+                <?php endif; ?>
+
+                <div class="col-12 col-md-6 col-xl-<?= $accion === 'update' ? '2' : '4' ?>">
                     <label for="kilometraje" class="form-label text-secondary">Kilometraje</label>
                     <div class="input-group">
                         <input type="number" name="data[kilometraje]" value="<?= $e($datos['kilometraje'] ?? '') ?>"
@@ -106,7 +120,7 @@ if (is_string($fechaIngresoDato) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$
                     </div>
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-12 col-md-6 col-xl-<?= $accion === 'update' ? '3' : '4' ?>">
                     <label for="estatus" class="form-label text-secondary">Estatus <span class="text-danger">*</span></label>
                     <select name="data[estatus]" class="form-select bg-light" id="estatus" required>
                         <?php if (!in_array($estatusActual, $estatuses, true)): ?>
@@ -125,24 +139,41 @@ if (is_string($fechaIngresoDato) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$
 
             <hr class="text-secondary-emphasis opacity-25 my-4">
 
-            <!-- CONCEPTOS -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <div>
+            <!-- CONCEPTOS: título a la izquierda, acciones a la derecha, todo en una línea -->
+            <div class="row g-3 align-items-center mb-3">
+                <div class="col-12 col-lg-5">
                     <h6 class="text-uppercase text-secondary fw-bold small mb-1">Conceptos</h6>
                     <p class="text-muted small mb-0">Agrega los servicios, refacciones o cargos de esta orden.</p>
                 </div>
-                <button type="button" id="btn-agregar-concepto" class="btn btn-outline-primary btn-sm">
-                    <i class="fa-solid fa-plus me-1"></i> Agregar concepto
-                </button>
+                <div class="col-12 col-lg-7">
+                    <div class="d-flex flex-column flex-sm-row gap-2">
+                        <div class="flex-grow-1">
+                            <select id="servicio-catalogo" class="form-select bg-light js-tomselect"
+                                    aria-label="Agregar servicio del catálogo"
+                                    data-placeholder="Agregar servicio del catálogo...">
+                                <option value="" data-nombre="" data-precio=""></option>
+                                <?php foreach ($servicios as $servicio): ?>
+                                    <option value="<?= $e($servicio['id_servicio']) ?>"
+                                            data-nombre="<?= $e($servicio['servicio']) ?>"
+                                            data-precio="<?= $e($servicio['precio_base']) ?>">
+                                        <?= $e($servicio['servicio']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <button type="button" id="btn-agregar-concepto" class="btn btn-outline-primary text-nowrap">
+                            <i class="fa-solid fa-plus me-1"></i> Agregar concepto
+                        </button>
+                    </div>
+                </div>
             </div>
 
-            <!-- Encabezados (solo en pantallas medianas o grandes) -->
+            <!-- Encabezados de columna (solo en pantallas medianas o grandes) -->
             <div class="row g-2 d-none d-md-flex text-uppercase text-secondary fw-semibold small mb-1">
-                <div class="col-md-2">Servicio relacionado</div>
                 <div class="col-md-3">Concepto</div>
                 <div class="col-md-2">Tipo</div>
                 <div class="col-md-2">Cantidad</div>
-                <div class="col-md-2">Costo unitario</div>
+                <div class="col-md-4">Costo unitario</div>
                 <div class="col-md-1"></div>
             </div>
 
@@ -150,7 +181,7 @@ if (is_string($fechaIngresoDato) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$
             <div id="conceptos"
                  data-conceptos="<?= $e(json_encode(array_values($conceptos), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?>"></div>
 
-            <div class="d-flex justify-content-end align-items-center gap-3 border-top pt-3 mt-3">
+            <div class="d-flex justify-content-end align-items-center gap-3 border-top pt-3 mt-2">
                 <span class="text-secondary">Total</span>
                 <span id="orden-total" class="fs-4 fw-bold">$0.00</span>
             </div>
@@ -163,51 +194,46 @@ if (is_string($fechaIngresoDato) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$
     </form>
 </div>
 
-<!-- Plantilla de una fila: __i__ se reemplaza por un índice único en JS -->
+<!--
+    Plantilla de una fila: __i__ se reemplaza por un índice único en JS.
+    En móvil se muestran etiquetas porque los encabezados se ocultan.
+-->
 <template id="tpl-concepto">
-    <div class="row g-2 align-items-start mb-2 js-fila">
-        <div class="col-12 col-md-2">
-            <select name="data[conceptos][__i__][id_servicio]" data-campo="id_servicio"
-                    class="form-select bg-light js-servicio-relacionado">
-                <option value="" data-nombre="" data-precio="">Sin servicio relacionado</option>
-                <?php foreach ($servicios as $servicio): ?>
-                    <option value="<?= $e($servicio['id_servicio']) ?>"
-                            data-nombre="<?= $e($servicio['servicio']) ?>"
-                            data-precio="<?= $e($servicio['precio_base']) ?>">
-                        <?= $e($servicio['servicio']) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
+    <div class="row g-2 align-items-start mb-3 js-fila">
+        <input type="hidden" name="data[conceptos][__i__][id_servicio]" data-campo="id_servicio" value="">
         <div class="col-12 col-md-3">
+            <label class="form-label small text-secondary mb-1 d-md-none">Concepto</label>
             <input type="text" name="data[conceptos][__i__][concepto]" data-campo="concepto"
                    class="form-control bg-light" placeholder="Ej. Cambio de balatas delanteras"
-                   maxlength="200" required>
+                   aria-label="Concepto" maxlength="200" required>
         </div>
         <div class="col-6 col-md-2">
-            <select name="data[conceptos][__i__][tipo]" data-campo="tipo" class="form-select bg-light" required>
+            <label class="form-label small text-secondary mb-1 d-md-none">Tipo</label>
+            <select name="data[conceptos][__i__][tipo]" data-campo="tipo" class="form-select bg-light"
+                    aria-label="Tipo" required>
                 <?php foreach ($tipos as $valor): ?>
-                    <option value="<?= $e($valor) ?>"><?= $e(ucfirst(str_replace('_', ' ', $valor))) ?></option>
+                    <option value="<?= $e($valor) ?>"><?= $e($etiquetaTipo($valor)) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
         <div class="col-6 col-md-2">
+            <label class="form-label small text-secondary mb-1 d-md-none">Cantidad</label>
             <input type="number" name="data[conceptos][__i__][cantidad]" data-campo="cantidad"
-                   class="form-control bg-light" min="0.01" max="999999.99" step="0.01" value="1" required>
+                   class="form-control bg-light" min="0.01" max="999999.99" step="0.01" value="1"
+                   aria-label="Cantidad" required>
         </div>
-        <div class="col-8 col-md-2">
+        <div class="col-9 col-md-4">
+            <label class="form-label small text-secondary mb-1 d-md-none">Costo unitario</label>
             <div class="input-group">
                 <span class="input-group-text">$</span>
                 <input type="number" name="data[conceptos][__i__][costo_unitario]" data-campo="costo_unitario"
-                       class="form-control bg-light" min="0" max="99999999.99" step="0.01" placeholder="0.00" required>
-            </div>
-            <div class="small text-muted mt-1 js-precio-referencia d-none">
-                Base: <span class="js-precio-base"></span>
-                <span class="badge rounded-pill text-bg-warning ms-1 js-precio-modificado d-none">modificado</span>
+                       class="form-control bg-light" min="0" max="99999999.99" step="0.01" placeholder="0.00"
+                       aria-label="Costo unitario" required>
             </div>
         </div>
-        <div class="col-4 col-md-1 text-end">
-            <button type="button" class="btn btn-outline-danger btn-sm js-quitar" title="Quitar concepto">
+        <div class="col-3 col-md-1 text-end">
+            <label class="form-label small mb-1 d-md-none">&nbsp;</label>
+            <button type="button" class="btn btn-outline-danger js-quitar" title="Quitar concepto" aria-label="Quitar concepto">
                 <i class="fa-solid fa-trash"></i>
             </button>
         </div>

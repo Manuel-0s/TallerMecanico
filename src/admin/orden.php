@@ -63,8 +63,7 @@ switch ($accion) {
         } else {
             $datos = [
                 'accion' => 'create',
-                'fecha_ingreso' => date('Y-m-d H:i:s'),
-                'estatus' => $ordenService->obtenerCatalogos()['estatuses'][0] ?? '',
+                'estatus' => OrdenValidator::ESTATUS_INICIAL,
                 'conceptos' => [],
             ];
         }

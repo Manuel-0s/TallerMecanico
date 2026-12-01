@@ -37,7 +37,10 @@ class OrdenService {
     }
 
     public function create(array $data, mixed $idEmpleado): int {
-        $datosValidados = OrdenValidator::validar($data, $this->obtenerCatalogos());
+        if (!array_key_exists('estatus', $data)) {
+            $data['estatus'] = OrdenValidator::ESTATUS_INICIAL;
+        }
+        $datosValidados = OrdenValidator::validar($data, $this->obtenerCatalogos(), false);
         $datosValidados['id_empleado'] = OrdenValidator::validarIdEmpleado($idEmpleado);
         $datosValidados['fecha_cierre'] = $this->fechaCierreInicial($datosValidados['estatus']);
         $this->validarRelaciones($datosValidados);

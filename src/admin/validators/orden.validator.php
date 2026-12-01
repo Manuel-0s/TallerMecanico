@@ -2,6 +2,8 @@
 require_once __DIR__ . '/../exceptions/exeptions.php';
 
 class OrdenValidator {
+    public const ESTATUS_INICIAL = 'abierta';
+
     public static function validarIdOrden(mixed $idOrden): int {
         $idValidado = filter_var($idOrden, FILTER_VALIDATE_INT);
         if ($idValidado === false || $idValidado < 1) {
@@ -26,19 +28,22 @@ class OrdenValidator {
         return $idValidado;
     }
 
-    public static function validar(array $data, array $catalogos): array {
+    public static function validar(array $data, array $catalogos, bool $requiereFechaIngreso = true): array {
         $errores = [];
-        $fechaIngreso = $data['fecha_ingreso'] ?? null;
-        $fecha = is_string($fechaIngreso)
-            ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $fechaIngreso)
-            : false;
-        $erroresFecha = DateTimeImmutable::getLastErrors();
-        if (
-            !$fecha ||
-            $fecha->format('Y-m-d\TH:i') !== $fechaIngreso ||
-            ($erroresFecha !== false && ($erroresFecha['warning_count'] || $erroresFecha['error_count']))
-        ) {
-            $errores['fecha_ingreso'] = 'La fecha de ingreso no es válida.';
+        $fecha = null;
+        if ($requiereFechaIngreso) {
+            $fechaIngreso = $data['fecha_ingreso'] ?? null;
+            $fecha = is_string($fechaIngreso)
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $fechaIngreso)
+                : false;
+            $erroresFecha = DateTimeImmutable::getLastErrors();
+            if (
+                !$fecha ||
+                $fecha->format('Y-m-d\TH:i') !== $fechaIngreso ||
+                ($erroresFecha !== false && ($erroresFecha['warning_count'] || $erroresFecha['error_count']))
+            ) {
+                $errores['fecha_ingreso'] = 'La fecha de ingreso no es válida.';
+            }
         }
 
         $idVehiculo = filter_var($data['id_vehiculo'] ?? null, FILTER_VALIDATE_INT);
@@ -129,7 +134,9 @@ class OrdenValidator {
         }
 
         return [
-            'fecha_ingreso' => $fecha->format('Y-m-d H:i:s'),
+            'fecha_ingreso' => $fecha instanceof DateTimeImmutable
+                ? $fecha->format('Y-m-d H:i:s')
+                : null,
             'kilometraje' => $kilometraje,
             'estatus' => $estatus,
             'id_vehiculo' => $idVehiculo,
