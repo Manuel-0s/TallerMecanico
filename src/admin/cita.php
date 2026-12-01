@@ -79,18 +79,15 @@
             include_once __DIR__ . '/../templates/admin/cita/index.php';
             break;
         case 'success':
-            $datos = $app->getOne($id);
-            $datos['servicios'] = $app->getServiciosByCita($id);
-            echo '<pre>';
-            echo print_r($datos);
-            echo '</pre>';
-            die();
-            break;
-        case 'GenerateOrder':
-            $cita = $app->getOne($id);
-            echo '<pre>';
-            echo print_r($cita);
-            echo '</pre>';
+            try {
+                $citaService->generateOrder($id);
+                $alerta = ['mensaje' => 'Orden de trabajo generada correctamente.', 'tipo' => 'success'];
+                require_once __DIR__ . '/../templates/admin/cita/index.php';
+            } catch (ReglaException $e) {
+                $alerta = ['mensaje' => $e->getMessage(), 'tipo' => 'error'];
+                $citas = $app->getAll();
+                include_once __DIR__ . '/../templates/admin/cita/index.php';
+            }
             break;
         case 'read':
         default:

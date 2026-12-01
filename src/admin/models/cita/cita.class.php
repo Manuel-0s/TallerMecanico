@@ -188,20 +188,39 @@ Class Cita extends genericCRUD{
         }
     }
 
-    function generarOrden($id, $estatus) {
-        $permitidos = ['programada', 'atendida', 'cancelada'];
+    function generarOrden($id) {
+        $this->db->beginTransaction();
+        try { 
+            // Cambiar el estatus de la cita a 'atendida'
+            $sql = "UPDATE cita SET estatus = 'atendida' WHERE id_cita = :id";
+            $stmt = $this->db->prepare($sql);
+            $stmt->bindParam(':id', $id, PDO::PARAM_INT);
+            $stmt->execute();
 
-        if (!is_numeric($id) || !in_array($estatus, $permitidos, true)) {
-            return false;
+            $id_vehiculo = $this->getOne($id)['id_vehiculo'];
+            $id_empleado = $_SESSION['usuario']['id_empleado'];
+
+            // Insertar la nueva orden de servicio
+            $sql = "INSERT INTO orden_servicio(id_vehiculo, id_cita, id_empleado)
+                VALUES (:id_vehiculo, :id_cita, :id_empleado)";
+            $stmt = $this->db->prepare($sql);
+            $stmt->bindParam(':id_vehiculo', $id_vehiculo, PDO::PARAM_INT);
+            $stmt->bindParam(':id_cita', $id, PDO::PARAM_INT);
+            $stmt->bindParam(':id_empleado', $id_empleado, PDO::PARAM_INT);
+            $stmt->execute();
+            
+            $this->db->commit();
+        }catch (Exception $e) {
+            throw new Exception("Error al generar la orden: " . $e->getMessage());
         }
+    }
 
-        $sql = "UPDATE cita SET estatus = :estatus WHERE id_cita = :id";
-
+    function existeCita($id) {
+        $sql = "SELECT COUNT(*) FROM cita WHERE id_cita = :id";
         $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(':estatus', $estatus, PDO::PARAM_STR);
         $stmt->bindParam(':id', $id, PDO::PARAM_INT);
         $stmt->execute();
-        return $stmt->rowCount() > 0;
+        return $stmt->fetchColumn() > 0;
     }
 }
 ?>

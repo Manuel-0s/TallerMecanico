@@ -176,7 +176,11 @@ $estatusUI = [
                                     <td class="text-end pe-4 no-orden">
                                         <div class="d-inline-flex gap-1" role="group" aria-label="Acciones de cita">
                                             <a href="cita.php?accion=success&id=<?php echo $cita['id_cita']; ?>" 
-                                                class="btn btn-outline-success btn-sm">
+                                                class="btn btn-outline-success btn-sm js-confirmar"
+                                                data-titulo="¿Estás seguro de generar la orden?"
+                                                data-mensaje=""
+                                                data-icono="warning">
+
                                                 <i class="fa-solid fa-check"></i>
                                             </a>
                                             <a href="cita.php?accion=update&id=<?php echo $cita['id_cita']; ?>" 
