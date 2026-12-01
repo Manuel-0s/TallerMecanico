@@ -93,11 +93,22 @@ $formatearFecha = static function ($fecha): string {
                                 </span>
                             </td>
                             <td>
-                                <a href="orden.php?accion=ver&id=<?= $orden['id_orden']; ?>"
-                                    class="btn btn-outline-secondary btn-sm"
-                                    title="Ver detalles de la orden de trabajo">
+                                <div class="d-flex gap-1">
+                                    <a href="orden.php?accion=ver&id=<?= (int) $orden['id_orden']; ?>"
+                                        class="btn btn-outline-secondary btn-sm"
+                                        title="Ver detalles de la orden de trabajo"
+                                        aria-label="Ver detalles de la orden de trabajo">
                                         <i class="fa-solid fa-circle-info"></i>
-                                </a>
+                                    </a>
+                                    <a href="orden.php?accion=ver&id=<?= (int) $orden['id_orden']; ?>&pdf=1"
+                                        class="btn btn-outline-danger btn-sm"
+                                        title="Generar PDF de la orden de entrada"
+                                        aria-label="Generar PDF de la orden de entrada"
+                                        target="_blank"
+                                        rel="noopener">
+                                        <i class="fa-solid fa-file-pdf"></i>
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

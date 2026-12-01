@@ -15,13 +15,13 @@ foreach ($conceptos as $concepto) {
 }
 ?>
 
-<div class="my-5 mx-5">
+<div id="orden-detalle" class="my-5 mx-5">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h2 class="fw-bold mb-1">Orden <?= $e($datos['folio'] ?? '') ?></h2>
             <p class="text-muted mb-0">Consulta la orden y los conceptos registrados.</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 orden-no-print">
             <a href="orden.php" class="btn btn-outline-secondary">Volver</a>
             <a href="orden.php?accion=update&id=<?= (int) $datos['id_orden'] ?>" class="btn btn-primary">
                 <i class="fa-solid fa-pen-to-square me-1"></i> Editar
@@ -34,27 +34,27 @@ foreach ($conceptos as $concepto) {
             <div class="row g-3">
                 <div class="col-md-4">
                     <div class="small text-secondary">Vehículo</div>
-                    <div class="fw-semibold"><?= $e($datos['vehiculo_texto'] ?? '—') ?></div>
+                    <div class="fw-semibold" data-pdf-field="vehiculo"><?= $e($datos['vehiculo_texto'] ?? '—') ?></div>
                 </div>
                 <div class="col-md-4">
                     <div class="small text-secondary">Cliente</div>
-                    <div class="fw-semibold"><?= $e($datos['cliente_texto'] ?? '—') ?></div>
+                    <div class="fw-semibold" data-pdf-field="cliente"><?= $e($datos['cliente_texto'] ?? '—') ?></div>
                 </div>
                 <div class="col-md-4">
                     <div class="small text-secondary">Estatus</div>
-                    <div class="fw-semibold"><?= $e(ucfirst(str_replace('_', ' ', $datos['estatus'] ?? ''))) ?></div>
+                    <div class="fw-semibold" data-pdf-field="estatus"><?= $e(ucfirst(str_replace('_', ' ', $datos['estatus'] ?? ''))) ?></div>
                 </div>
                 <div class="col-md-4">
                     <div class="small text-secondary">Fecha de ingreso</div>
-                    <div><?= $e($fecha($datos['fecha_ingreso'] ?? null)) ?></div>
+                    <div data-pdf-field="fecha-ingreso"><?= $e($fecha($datos['fecha_ingreso'] ?? null)) ?></div>
                 </div>
                 <div class="col-md-4">
                     <div class="small text-secondary">Fecha de cierre</div>
-                    <div><?= $e($fecha($datos['fecha_cierre'] ?? null)) ?></div>
+                    <div data-pdf-field="fecha-cierre"><?= $e($fecha($datos['fecha_cierre'] ?? null)) ?></div>
                 </div>
                 <div class="col-md-4">
                     <div class="small text-secondary">Kilometraje</div>
-                    <div><?= $e($datos['kilometraje'] ?? '—') ?></div>
+                    <div data-pdf-field="kilometraje"><?= $e($datos['kilometraje'] ?? '—') ?></div>
                 </div>
             </div>
         </div>
@@ -62,7 +62,7 @@ foreach ($conceptos as $concepto) {
 
     <section class="card shadow-sm border-0">
         <div class="table-responsive p-3">
-            <table class="table align-middle mb-0">
+            <table id="orden-conceptos" class="table align-middle mb-0">
                 <thead>
                     <tr>
                         <th>Concepto</th>
@@ -90,10 +90,14 @@ foreach ($conceptos as $concepto) {
                 <tfoot>
                     <tr>
                         <th colspan="4" class="text-end">Total</th>
-                        <th class="text-end"><?= $e(number_format($total, 2)) ?></th>
+                        <th id="orden-total" class="text-end"><?= $e(number_format($total, 2)) ?></th>
                     </tr>
                 </tfoot>
             </table>
         </div>
+        <?php if (($_GET['pdf'] ?? '') === '1'): ?>
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+            <script src="/assets/js/orden-pdf.js"></script>
+        <?php endif; ?>
     </section>
 </div>
