@@ -152,7 +152,7 @@ $estatusUI = [
                         <tbody>
                             <?php foreach ($citas as $cita): ?>
                                 <?php
-                                    $fecha = new DateTime($cita['fecha']);
+                                    $fecha = new DateTime($cita['fecha'] . ' ' . $cita['hora']);
                                     $estado = $cita['estatus'];
                                     $ui = $estatusUI[$estado] ?? ['clase' => 'secondary', 'icono' => 'fa-circle'];
                                 ?>
@@ -175,6 +175,10 @@ $estatusUI = [
                                     
                                     <td class="text-end pe-4 no-orden">
                                         <div class="d-inline-flex gap-1" role="group" aria-label="Acciones de cita">
+                                            <a href="cita.php?accion=success&id=<?php echo $cita['id_cita']; ?>" 
+                                                class="btn btn-outline-success btn-sm">
+                                                <i class="fa-solid fa-check"></i>
+                                            </a>
                                             <a href="cita.php?accion=update&id=<?php echo $cita['id_cita']; ?>" 
                                                 class="btn btn-outline-primary btn-sm">
                                                 <i class="fa-solid fa-pen-to-square"></i> 

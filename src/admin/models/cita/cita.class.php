@@ -6,6 +6,7 @@ Class Cita extends genericCRUD{
     protected $primaryKey = 'id_cita';
     protected $columns = [
         "fecha" => PDO::PARAM_STR, 
+        "hora" => PDO::PARAM_STR,
         "estatus" => PDO::PARAM_STR,
         "observaciones" => PDO::PARAM_STR,
         "id_vehiculo" => PDO::PARAM_INT
@@ -144,6 +145,7 @@ Class Cita extends genericCRUD{
                     ct.id_cita,
                     ct.estatus,
                     ct.fecha,
+                    ct.hora,
                     ct.observaciones,
                     c.*,
                     v.*

@@ -44,10 +44,25 @@
             break;
         case 'update':
             if (isset($_POST['enviar'])) {
-                $data = $_POST['data'];    
-                $datos = $app->update($id, $data);
-                $citas = $app->getAll();
-                include_once __DIR__ . '/../templates/admin/cita/index.php';
+                $data = $_POST['data'] ?? [];
+                try {
+                    $citaService->actualizar($id, $data);
+                    $alerta = ['mensaje' => 'Cita actualizada correctamente.', 'tipo' => 'success'];
+                    $citas = $app->getAll();
+                    include_once __DIR__ . '/../templates/admin/cita/index.php';
+                } catch (ReglaException $e) {
+                    $alerta = ['mensaje' => $e->getMessage(), 'tipo' => 'error'];
+                    $datos = $data;
+                    $datos['id_cita'] = $id;
+                    $idServicios = $data['id_servicio'] ?? $app->getServiciosByCita($id);
+                    $datos['id_servicios'] = is_array($idServicios)
+                        ? array_map('intval', $idServicios)
+                        : $app->getServiciosByCita($id);
+                    $datos['accion'] = 'update';
+                    $servicios = $appServicio->getAll();
+                    $vehiculos = $appVehiculo->getAllConCliente();
+                    include_once __DIR__ . '/../templates/admin/cita/_form.php';
+                }
             } else {
                 $datos = $app -> getOne($id);
                 $servicios = $appServicio->getAll();

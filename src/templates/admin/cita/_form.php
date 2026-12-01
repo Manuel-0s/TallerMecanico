@@ -1,10 +1,11 @@
 <?php $datos = $datos ?? []; ?>
 <?php $vehiculos = $vehiculos ?? []; ?>
 <?php $servicios = $servicios ?? []; ?>
+<?php $esActualizacion = ($datos['accion'] ?? '') === 'update'; ?>
 
 <div class="my-5 mx-5">
     <div class="mb-4">
-        <h2 class="fw-bold mb-1"><?php echo ($datos['accion'] === 'update') ? 'Actualizar Cita' : 'Registrar Cita' ?></h2>
+        <h2 class="fw-bold mb-1"><?php echo $esActualizacion ? 'Actualizar Cita' : 'Registrar Cita' ?></h2>
         <p class="text-muted mb-0">Captura los datos del cliente, vehículo y la cita.</p>
     </div>
 
@@ -143,28 +144,35 @@
             <!-- SECCIÓN CITA -->
             <h6 class="text-uppercase text-secondary fw-bold small mb-3">Datos de la cita</h6>
             <div class="row g-3 mb-4">
-                <div class="col-md-6">
+                <div class="<?php echo $esActualizacion ? 'col-md-6' : 'col-12'; ?>">
                     <label class="form-label text-secondary" for="fecha">Fecha y hora <span class="text-danger">*</span></label>
                     <?php
-                        $fecha = !empty($datos['fecha'])
-                            ? date('Y-m-d\TH:i', strtotime($datos['fecha']))
-                            : '';
+                        $fecha = '';
+                        if (!empty($datos['fecha'])) {
+                            $valorFecha = $datos['fecha'];
+                            if (!empty($datos['hora'])) {
+                                $valorFecha .= ' ' . $datos['hora'];
+                            }
+                            $fecha = date('Y-m-d\TH:i', strtotime($valorFecha));
+                        }
                     ?>
                     <input type="datetime-local" name="data[fecha]" value="<?php echo htmlspecialchars($fecha); ?>"
                         class="form-control bg-light border-0" id="fecha" required>
                 </div>
 
-                <div class="col-md-6">
-                    <label class="form-label text-secondary" for="estatus">Estatus <span class="text-danger">*</span></label>
-                    <?php $estatusActual = $datos['estatus'] ?? 'programada'; ?>
-                    <select name="data[estatus]" class="form-select bg-light border-0" id="estatus" required>
-                        <?php foreach (['programada', 'atendida', 'cancelada'] as $estatus): ?>
-                            <option value="<?php echo $estatus; ?>" <?php echo ($estatusActual === $estatus) ? 'selected' : ''; ?>>
-                                <?php echo ucfirst($estatus); ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+                <?php if ($esActualizacion): ?>
+                    <div class="col-md-6">
+                        <label class="form-label text-secondary" for="estatus">Estatus <span class="text-danger">*</span></label>
+                        <?php $estatusActual = $datos['estatus'] ?? 'programada'; ?>
+                        <select name="data[estatus]" class="form-select bg-light border-0" id="estatus" required>
+                            <?php foreach (['programada', 'atendida', 'cancelada'] as $estatus): ?>
+                                <option value="<?php echo $estatus; ?>" <?php echo ($estatusActual === $estatus) ? 'selected' : ''; ?>>
+                                    <?php echo ucfirst($estatus); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
 
                 <div class="col-12 mt-3">
                     <label class="form-label text-secondary" for="observaciones">Observaciones</label>

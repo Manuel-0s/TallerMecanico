@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 require_once '../../models/cita/cita.class.php';
+require_once '../../services/cita.service.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -17,6 +18,7 @@ if (!in_array('Administrador', $_SESSION['roles'] ?? [], true)) {
 }
 
 $app = new Cita();
+$citaService = new CitaService($app);
 $accion = $_SERVER['REQUEST_METHOD'];
 $id = $_GET['id'] ?? null;
 $datos = [];
@@ -36,8 +38,14 @@ switch ($accion) {
             exit;
         }
 
-        $data = $_POST['data'];
-        $datos['afectados'] = $app->update($id, $data); 
+        $data = $_POST['data'] ?? [];
+        try {
+            $citaService->actualizar($id, $data);
+        } catch (ReglaException $e) {
+            http_response_code(422);
+            echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         $datos = ['mensaje' => 'servicio actualizado correctamente'];
         $datos['registro'] = $app->getOne($id);
         break;
@@ -52,7 +60,7 @@ switch ($accion) {
             $eventos [] = [
                 'id' => $cita['id_cita'],
                 'title' => $cita['nombre'] . ' ' . $cita['primer_apellido'] . ' ' . $cita['segundo_apellido'] . ' - ' . $cita['matricula'], 
-                'start' => $cita['fecha'],
+                'start' => $cita['fecha'] . 'T' . $cita['hora'],
                 'color' => $colores[$cita['estatus']] ?? '#6c757d',
                 'extendedProps' => [
                     'estatus' => $cita['estatus'],
