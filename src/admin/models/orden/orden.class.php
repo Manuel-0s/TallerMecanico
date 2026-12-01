@@ -29,7 +29,8 @@ class Orden extends GenericCRUD {
                 JOIN vehiculo v ON o.id_vehiculo = v.id_vehiculo
                 JOIN cliente c ON v.id_cliente = c.id_cliente
                 ORDER BY o.fecha_ingreso DESC NULLS LAST, o.id_orden DESC";
-        $stmt = $this->db->query($sql);
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -48,81 +49,220 @@ class Orden extends GenericCRUD {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    function getServiciosCita($idOrden) {
-        $sql = "SELECT s.id_servicio, s.servicio, s.precio_base
-                FROM orden_servicio o
-                JOIN cita_servicio cs ON cs.id_cita = o.id_cita
-                JOIN servicio s ON s.id_servicio = cs.id_servicio
-                WHERE o.id_orden = :id_orden
-                ORDER BY cs.id_servicio";
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindValue(':id_orden', (int) $idOrden, PDO::PARAM_INT);
+    function getCatalogos(): array {
+        return [
+            'estatuses' => $this->getValoresEnum('estatus_orden'),
+            'tipos' => $this->getValoresEnum('tipo_cargo'),
+        ];
+    }
+
+    function getServiciosCatalogo(): array {
+        $stmt = $this->db->prepare(
+            'SELECT id_servicio, servicio, precio_base FROM servicio ORDER BY servicio'
+        );
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    function actualizarConDetalles(int $idOrden, array $data): void {
+    function getVehiculos(): array {
+        $stmt = $this->db->prepare(
+            'SELECT v.id_vehiculo, v.matricula, v.marca, v.modelo,
+                    c.nombre AS cliente_nombre, c.primer_apellido, c.segundo_apellido
+             FROM vehiculo v
+             JOIN cliente c ON c.id_cliente = v.id_cliente
+             ORDER BY v.matricula'
+        );
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    function generarDesdeCita(int $idCita, int $idEmpleado): array {
         $ownsTransaction = !$this->db->inTransaction();
         if ($ownsTransaction) {
             $this->db->beginTransaction();
         }
-
         try {
             $stmt = $this->db->prepare(
-                'SELECT id_orden FROM orden_servicio WHERE id_orden = :id_orden FOR UPDATE'
+                'SELECT id_vehiculo FROM cita WHERE id_cita = :id_cita FOR UPDATE'
             );
-            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->bindValue(':id_cita', $idCita, PDO::PARAM_INT);
             $stmt->execute();
+            $idVehiculo = $stmt->fetchColumn();
 
-            if (!$stmt->fetchColumn()) {
-                throw new ReglaException('No se puede completar la operación: la orden no existe.');
+            if ($idVehiculo === false) {
+                throw new ReglaException('La cita seleccionada no existe.');
             }
 
             $stmt = $this->db->prepare(
-                'UPDATE orden_servicio
-                 SET fecha_ingreso = :fecha_ingreso, kilometraje = :kilometraje, estatus = :estatus
-                 WHERE id_orden = :id_orden'
+                'SELECT id_orden FROM orden_servicio WHERE id_cita = :id_cita'
             );
-            $stmt->bindValue(':fecha_ingreso', $data['fecha_ingreso'], PDO::PARAM_STR);
-            $stmt->bindValue(
-                ':kilometraje',
-                $data['kilometraje'],
-                $data['kilometraje'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT
-            );
-            $stmt->bindValue(':estatus', $data['estatus'], PDO::PARAM_STR);
-            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->bindValue(':id_cita', $idCita, PDO::PARAM_INT);
             $stmt->execute();
-
-            $stmt = $this->db->prepare('DELETE FROM detalle_orden WHERE id_orden = :id_orden');
-            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
-            $stmt->execute();
+            $idExistente = $stmt->fetchColumn();
+            if ($idExistente !== false) {
+                if ($ownsTransaction) {
+                    $this->db->commit();
+                }
+                return ['id_orden' => (int) $idExistente, 'existente' => true];
+            }
 
             $stmt = $this->db->prepare(
-                'INSERT INTO detalle_orden (concepto, tipo, id_servicio, cantidad, costo_unitario, id_orden)
-                 VALUES (:concepto, :tipo, :id_servicio, :cantidad, :costo_unitario, :id_orden)'
+                "INSERT INTO orden_servicio
+                    (fecha_ingreso, kilometraje, id_vehiculo, id_cita, id_empleado)
+                 VALUES (CURRENT_TIMESTAMP, NULL, :id_vehiculo, :id_cita, :id_empleado)
+                 RETURNING id_orden"
             );
-            foreach ($data['conceptos'] as $concepto) {
-                $stmt->bindValue(':concepto', $concepto['concepto'], PDO::PARAM_STR);
-                $stmt->bindValue(':tipo', $concepto['tipo'], PDO::PARAM_STR);
-                $stmt->bindValue(
-                    ':id_servicio',
-                    $concepto['id_servicio'],
-                    $concepto['id_servicio'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT
-                );
-                $stmt->bindValue(':cantidad', $concepto['cantidad'], PDO::PARAM_STR);
-                $stmt->bindValue(':costo_unitario', $concepto['costo_unitario'], PDO::PARAM_STR);
-                $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
-                $stmt->execute();
-            }
+            $stmt->bindValue(':id_vehiculo', (int) $idVehiculo, PDO::PARAM_INT);
+            $stmt->bindValue(':id_cita', $idCita, PDO::PARAM_INT);
+            $stmt->bindValue(':id_empleado', $idEmpleado, PDO::PARAM_INT);
+            $stmt->execute();
+            $idOrden = (int) $stmt->fetchColumn();
+
+            $stmt = $this->db->prepare(
+                "INSERT INTO detalle_orden
+                    (concepto, tipo, cantidad, costo_unitario, id_orden, id_servicio)
+                 SELECT LEFT(s.servicio, 200), 'servicio', 1, s.precio_base, :id_orden, s.id_servicio
+                 FROM cita_servicio cs
+                 JOIN servicio s ON s.id_servicio = cs.id_servicio
+                 WHERE cs.id_cita = :id_cita"
+            );
+            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->bindValue(':id_cita', $idCita, PDO::PARAM_INT);
+            $stmt->execute();
 
             if ($ownsTransaction) {
                 $this->db->commit();
             }
+            return ['id_orden' => $idOrden, 'existente' => false];
         } catch (Throwable $e) {
             if ($ownsTransaction && $this->db->inTransaction()) {
                 $this->db->rollBack();
             }
             throw $e;
         }
+    }
+
+    function create($data): int {
+        $ownsTransaction = !$this->db->inTransaction();
+        if ($ownsTransaction) {
+            $this->db->beginTransaction();
+        }
+        try {
+            $stmt = $this->db->prepare(
+                'INSERT INTO orden_servicio
+                    (fecha_ingreso, fecha_cierre, kilometraje, estatus, id_vehiculo, id_cita, id_empleado)
+                 VALUES (:fecha_ingreso, :fecha_cierre, :kilometraje, :estatus, :id_vehiculo, NULL, :id_empleado)
+                 RETURNING id_orden'
+            );
+            $stmt->bindValue(':fecha_ingreso', $data['fecha_ingreso'], PDO::PARAM_STR);
+            $stmt->bindValue(':fecha_cierre', $data['fecha_cierre'], $data['fecha_cierre'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $stmt->bindValue(':kilometraje', $data['kilometraje'], $data['kilometraje'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+            $stmt->bindValue(':estatus', $data['estatus'], PDO::PARAM_STR);
+            $stmt->bindValue(':id_vehiculo', $data['id_vehiculo'], PDO::PARAM_INT);
+            $stmt->bindValue(':id_empleado', $data['id_empleado'], PDO::PARAM_INT);
+            $stmt->execute();
+            $idOrden = (int) $stmt->fetchColumn();
+
+            $this->reemplazarDetalles($idOrden, $data['conceptos']);
+            if ($ownsTransaction) {
+                $this->db->commit();
+            }
+            return $idOrden;
+        } catch (Throwable $e) {
+            if ($ownsTransaction && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    function update($id, $data): int {
+        $idOrden = (int) $id;
+        $ownsTransaction = !$this->db->inTransaction();
+        if ($ownsTransaction) {
+            $this->db->beginTransaction();
+        }
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT id_orden FROM orden_servicio WHERE id_orden = :id_orden FOR UPDATE'
+            );
+            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->execute();
+            if (!$stmt->fetchColumn()) {
+                throw new ReglaException('La orden seleccionada no existe.');
+            }
+
+            $stmt = $this->db->prepare(
+                "UPDATE orden_servicio
+                 SET fecha_ingreso = :fecha_ingreso,
+                     kilometraje = :kilometraje,
+                     estatus = :estatus,
+                     id_vehiculo = :id_vehiculo,
+                     fecha_cierre = CASE
+                         WHEN :estatus_cierre IN ('terminada', 'entregada') AND fecha_cierre IS NULL
+                         THEN CURRENT_TIMESTAMP
+                         ELSE fecha_cierre
+                     END
+                 WHERE id_orden = :id_orden"
+            );
+            $stmt->bindValue(':fecha_ingreso', $data['fecha_ingreso'], PDO::PARAM_STR);
+            $stmt->bindValue(':kilometraje', $data['kilometraje'], $data['kilometraje'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+            $stmt->bindValue(':estatus', $data['estatus'], PDO::PARAM_STR);
+            $stmt->bindValue(':estatus_cierre', $data['estatus'], PDO::PARAM_STR);
+            $stmt->bindValue(':id_vehiculo', $data['id_vehiculo'], PDO::PARAM_INT);
+            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->execute();
+
+            $this->reemplazarDetalles($idOrden, $data['conceptos']);
+            if ($ownsTransaction) {
+                $this->db->commit();
+            }
+            return $stmt->rowCount();
+        } catch (Throwable $e) {
+            if ($ownsTransaction && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    private function reemplazarDetalles(int $idOrden, array $conceptos): void {
+        $stmt = $this->db->prepare('DELETE FROM detalle_orden WHERE id_orden = :id_orden');
+        $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $stmt = $this->db->prepare(
+            'INSERT INTO detalle_orden
+                (concepto, tipo, cantidad, costo_unitario, id_orden, id_servicio)
+             VALUES (:concepto, :tipo, :cantidad, :costo_unitario, :id_orden, :id_servicio)'
+        );
+        foreach ($conceptos as $concepto) {
+            $stmt->bindValue(':concepto', $concepto['concepto'], PDO::PARAM_STR);
+            $stmt->bindValue(':tipo', $concepto['tipo'], PDO::PARAM_STR);
+            $stmt->bindValue(':cantidad', $concepto['cantidad'], PDO::PARAM_STR);
+            $stmt->bindValue(':costo_unitario', $concepto['costo_unitario'], PDO::PARAM_STR);
+            $stmt->bindValue(':id_orden', $idOrden, PDO::PARAM_INT);
+            $stmt->bindValue(':id_servicio', $concepto['id_servicio'], $concepto['id_servicio'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+            $stmt->execute();
+        }
+    }
+
+    private function getValoresEnum(string $nombre): array {
+        if (!in_array($nombre, ['estatus_orden', 'tipo_cargo'], true)) {
+            throw new InvalidArgumentException('Tipo enum no permitido.');
+        }
+
+        $stmt = $this->db->prepare(
+            'SELECT e.enumlabel
+             FROM pg_type t
+             JOIN pg_namespace n ON n.oid = t.typnamespace
+             JOIN pg_enum e ON e.enumtypid = t.oid
+             WHERE t.typname = :nombre
+               AND n.nspname = current_schema()
+             ORDER BY e.enumsortorder'
+        );
+        $stmt->bindValue(':nombre', $nombre, PDO::PARAM_STR);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
 }

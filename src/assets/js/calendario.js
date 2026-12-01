@@ -93,6 +93,13 @@ document.addEventListener("DOMContentLoaded", function () {
                     <li class="py-1"><i class="fa-solid fa-car me-2"></i>${esc(p.marca)} ${esc(p.modelo)} · ${esc(p.anio)}</li>
                     ${servicios ? `<li class="py-1"><i class="fa-solid fa-wrench me-2"></i>${servicios}</li>` : ''}
                 </ul>
+                ${programada ? `
+                    <form action="/admin/orden.php?accion=generar" method="post" class="mt-3">
+                        <input type="hidden" name="id_cita" value="${esc(c.id)}">
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i class="fa-solid fa-file-circle-plus me-1"></i>Generar orden
+                        </button>
+                    </form>` : ''}
             `,
             showConfirmButton: programada,
             confirmButtonText: 'Marcar atendida',
@@ -124,6 +131,12 @@ document.addEventListener("DOMContentLoaded", function () {
             .join(' ');
 
         const acciones = programada ? `
+            <form action="/admin/orden.php?accion=generar" method="post" class="d-inline">
+                <input type="hidden" name="id_cita" value="${esc(c.id)}">
+                <button type="submit" class="btn btn-outline-primary btn-sm" title="Generar orden">
+                    <i class="fa-solid fa-file-circle-plus"></i>
+                </button>
+            </form>
             <button type="button" class="btn btn-outline-success btn-sm" data-accion="atender" data-id="${esc(c.id)}" title="Marcar atendida">
                 <i class="fa-solid fa-check"></i>
             </button>
@@ -188,6 +201,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Acciones rápidas y apertura de detalle (delegación de eventos)
     $('panel-agenda').addEventListener('click', (e) => {
+        if (e.target.closest('form')) return;
         const boton = e.target.closest('[data-accion]');
         if (boton) {
             const nuevo = boton.dataset.accion === 'atender' ? 'atendida' : 'cancelada';

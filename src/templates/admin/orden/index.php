@@ -23,6 +23,9 @@ $formatearFecha = static function ($fecha): string {
                 Consulta el estado, vehículo y fechas de las órdenes de trabajo registradas.
             </p>
         </div>
+        <a href="orden.php?accion=create" class="btn btn-primary">
+            <i class="fa-solid fa-plus me-1"></i> Nueva orden
+        </a>
     </div>
 
     <section class="card shadow-sm border-0">
@@ -90,7 +93,7 @@ $formatearFecha = static function ($fecha): string {
                                 </span>
                             </td>
                             <td>
-                                <a href="orden.php?accion=details&id=<?= $orden['id_orden']; ?>"
+                                <a href="orden.php?accion=ver&id=<?= $orden['id_orden']; ?>"
                                     class="btn btn-outline-secondary btn-sm"
                                     title="Ver detalles de la orden de trabajo">
                                         <i class="fa-solid fa-circle-info"></i>

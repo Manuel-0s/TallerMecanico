@@ -1,37 +1,32 @@
 <?php
 $datos     = $datos ?? [];
 $conceptos = is_array($datos['conceptos'] ?? null) ? $datos['conceptos'] : [];
+$servicios = $servicios ?? [];
+$vehiculos = $vehiculos ?? [];
+$catalogos = $catalogos ?? ['estatuses' => [], 'tipos' => []];
+$estatuses = $catalogos['estatuses'];
+$tipos = $catalogos['tipos'];
 $accion    = $datos['accion'] ?? 'create';
 $idOrden   = $datos['id_orden'] ?? $_GET['id'] ?? '';
 $e = fn($v) => htmlspecialchars(is_scalar($v) ? (string) $v : '', ENT_QUOTES, 'UTF-8');
 
-$estatuses = [
-    'abierta'    => 'Abierta',
-    'en_proceso' => 'En proceso',
-    'terminada'  => 'Terminada',
-    'entregada'  => 'Entregada',
-    'cancelada'  => 'Cancelada',
-];
-$tipos = [
-    'servicio'  => 'Servicio',
-    'refaccion' => 'Refacción',
-    'mano_obra' => 'Mano de obra',
-    'otro'      => 'Otro',
-];
-
-$estatusActual = $datos['estatus'] ?? 'abierta';
+$estatusActual = $datos['estatus'] ?? ($estatuses[0] ?? '');
 $fechaIngresoDato = $datos['fecha_ingreso'] ?? null;
-$timestampIngreso = is_string($fechaIngresoDato) && $fechaIngresoDato !== ''
-    ? strtotime($fechaIngresoDato)
-    : false;
-$fechaIngreso = $timestampIngreso === false
-    ? date('Y-m-d\TH:i')
-    : date('Y-m-d\TH:i', $timestampIngreso);
+if (is_string($fechaIngresoDato) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D', $fechaIngresoDato)) {
+    $fechaIngreso = $fechaIngresoDato;
+} else {
+    $timestampIngreso = is_string($fechaIngresoDato) && $fechaIngresoDato !== ''
+        ? strtotime($fechaIngresoDato)
+        : false;
+    $fechaIngreso = $timestampIngreso === false
+        ? date('Y-m-d\TH:i')
+        : date('Y-m-d\TH:i', $timestampIngreso);
+}
 ?>
 
 <div class="my-5 mx-5">
     <div class="mb-4">
-        <h2 class="fw-bold mb-1">Actualizar Orden</h2>
+        <h2 class="fw-bold mb-1"><?= $accion === 'create' ? 'Registrar Orden' : 'Editar Orden' ?></h2>
         <p class="text-muted mb-0">
             Captura los datos de la orden y los conceptos que se cobrarán.
             <?php if ($accion === 'update' && !empty($datos['folio'])): ?>
@@ -41,7 +36,7 @@ $fechaIngreso = $timestampIngreso === false
     </div>
 
     <form id="form-orden"
-          action="orden.php?accion=update&id=<?= $e($idOrden) ?>"
+          action="orden.php?accion=<?= $e($accion) ?><?= $accion === 'update' ? '&id=' . $e($idOrden) : '' ?>"
           method="post"
           class="card shadow-sm border-0">
 
@@ -50,6 +45,52 @@ $fechaIngreso = $timestampIngreso === false
             <!-- DATOS DE LA ORDEN -->
             <h6 class="text-uppercase text-secondary fw-bold small mb-3">Datos de la orden</h6>
             <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label for="id_vehiculo" class="form-label text-secondary">Vehículo <span class="text-danger">*</span></label>
+                    <?php if (!empty($datos['id_cita'])): ?>
+                        <?php $vehiculoTexto = $datos['vehiculo_texto'] ?? 'Vehículo de la cita'; ?>
+                        <input type="text" class="form-control bg-light" id="id_vehiculo"
+                               value="<?= $e($vehiculoTexto) ?>" readonly>
+                        <input type="hidden" name="data[id_vehiculo]" value="<?= $e($datos['id_vehiculo']) ?>">
+                    <?php else: ?>
+                        <select class="form-select bg-light js-tomselect" name="data[id_vehiculo]" id="id_vehiculo"
+                                data-placeholder="Selecciona un vehículo..." required>
+                            <option value=""></option>
+                            <?php
+                                $vehiculoEnCatalogo = false;
+                                foreach ($vehiculos as $vehiculoCandidato) {
+                                    if ((string) ($datos['id_vehiculo'] ?? '') === (string) $vehiculoCandidato['id_vehiculo']) {
+                                        $vehiculoEnCatalogo = true;
+                                        break;
+                                    }
+                                }
+                            ?>
+                            <?php if (!empty($datos['id_vehiculo']) && !$vehiculoEnCatalogo): ?>
+                                <option value="<?= $e($datos['id_vehiculo']) ?>" selected>
+                                    Vehículo previamente seleccionado (no disponible)
+                                </option>
+                            <?php endif; ?>
+                            <?php foreach ($vehiculos as $vehiculo): ?>
+                                <?php
+                                    $nombreCliente = trim(
+                                        ($vehiculo['cliente_nombre'] ?? '') . ' ' .
+                                        ($vehiculo['primer_apellido'] ?? '') . ' ' .
+                                        ($vehiculo['segundo_apellido'] ?? '')
+                                    );
+                                    $etiquetaVehiculo = trim(
+                                        ($vehiculo['matricula'] ?? '') . ' · ' .
+                                        ($vehiculo['marca'] ?? '') . ' ' . ($vehiculo['modelo'] ?? '') .
+                                        ($nombreCliente !== '' ? ' · ' . $nombreCliente : '')
+                                    );
+                                ?>
+                                <option value="<?= $e($vehiculo['id_vehiculo']) ?>"
+                                    <?= (string) ($datos['id_vehiculo'] ?? '') === (string) $vehiculo['id_vehiculo'] ? 'selected' : '' ?>>
+                                    <?= $e($etiquetaVehiculo) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+                </div>
                 <div class="col-md-4">
                     <label for="fecha_ingreso" class="form-label text-secondary">Fecha de ingreso <span class="text-danger">*</span></label>
                     <input type="datetime-local" name="data[fecha_ingreso]" value="<?= $e($fechaIngreso) ?>"
@@ -60,7 +101,7 @@ $fechaIngreso = $timestampIngreso === false
                     <label for="kilometraje" class="form-label text-secondary">Kilometraje</label>
                     <div class="input-group">
                         <input type="number" name="data[kilometraje]" value="<?= $e($datos['kilometraje'] ?? '') ?>"
-                               class="form-control bg-light" id="kilometraje" min="0" max="2000000" step="1" placeholder="0">
+                               class="form-control bg-light" id="kilometraje" min="0" max="2147483647" step="1" placeholder="0">
                         <span class="input-group-text">km</span>
                     </div>
                 </div>
@@ -68,8 +109,15 @@ $fechaIngreso = $timestampIngreso === false
                 <div class="col-md-4">
                     <label for="estatus" class="form-label text-secondary">Estatus <span class="text-danger">*</span></label>
                     <select name="data[estatus]" class="form-select bg-light" id="estatus" required>
-                        <?php foreach ($estatuses as $valor => $texto): ?>
-                            <option value="<?= $e($valor) ?>" <?= $estatusActual === $valor ? 'selected' : '' ?>><?= $e($texto) ?></option>
+                        <?php if (!in_array($estatusActual, $estatuses, true)): ?>
+                            <option value="<?= $e($estatusActual) ?>" selected>
+                                Estatus no válido: <?= $e($estatusActual) ?>
+                            </option>
+                        <?php endif; ?>
+                        <?php foreach ($estatuses as $valor): ?>
+                            <option value="<?= $e($valor) ?>" <?= $estatusActual === $valor ? 'selected' : '' ?>>
+                                <?= $e(ucfirst(str_replace('_', ' ', $valor))) ?>
+                            </option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -90,7 +138,8 @@ $fechaIngreso = $timestampIngreso === false
 
             <!-- Encabezados (solo en pantallas medianas o grandes) -->
             <div class="row g-2 d-none d-md-flex text-uppercase text-secondary fw-semibold small mb-1">
-                <div class="col-md-5">Concepto</div>
+                <div class="col-md-2">Servicio relacionado</div>
+                <div class="col-md-3">Concepto</div>
                 <div class="col-md-2">Tipo</div>
                 <div class="col-md-2">Cantidad</div>
                 <div class="col-md-2">Costo unitario</div>
@@ -117,19 +166,30 @@ $fechaIngreso = $timestampIngreso === false
 <!-- Plantilla de una fila: __i__ se reemplaza por un índice único en JS -->
 <template id="tpl-concepto">
     <div class="row g-2 align-items-start mb-2 js-fila">
-        <div class="col-12 col-md-5">
+        <div class="col-12 col-md-2">
+            <select name="data[conceptos][__i__][id_servicio]" data-campo="id_servicio"
+                    class="form-select bg-light js-servicio-relacionado">
+                <option value="" data-nombre="" data-precio="">Sin servicio relacionado</option>
+                <?php foreach ($servicios as $servicio): ?>
+                    <option value="<?= $e($servicio['id_servicio']) ?>"
+                            data-nombre="<?= $e($servicio['servicio']) ?>"
+                            data-precio="<?= $e($servicio['precio_base']) ?>">
+                        <?= $e($servicio['servicio']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
             <input type="text" name="data[conceptos][__i__][concepto]" data-campo="concepto"
                    class="form-control bg-light" placeholder="Ej. Cambio de balatas delanteras"
                    maxlength="200" required>
-            <input type="hidden" name="data[conceptos][__i__][id_servicio]" data-campo="id_servicio">
         </div>
         <div class="col-6 col-md-2">
             <select name="data[conceptos][__i__][tipo]" data-campo="tipo" class="form-select bg-light" required>
-                <?php foreach ($tipos as $valor => $texto): ?>
-                    <option value="<?= $e($valor) ?>"><?= $e($texto) ?></option>
+                <?php foreach ($tipos as $valor): ?>
+                    <option value="<?= $e($valor) ?>"><?= $e(ucfirst(str_replace('_', ' ', $valor))) ?></option>
                 <?php endforeach; ?>
             </select>
-            <input type="hidden" name="data[conceptos][__i__][tipo]" data-campo="tipo-hidden" disabled>
         </div>
         <div class="col-6 col-md-2">
             <input type="number" name="data[conceptos][__i__][cantidad]" data-campo="cantidad"
@@ -140,6 +200,10 @@ $fechaIngreso = $timestampIngreso === false
                 <span class="input-group-text">$</span>
                 <input type="number" name="data[conceptos][__i__][costo_unitario]" data-campo="costo_unitario"
                        class="form-control bg-light" min="0" max="99999999.99" step="0.01" placeholder="0.00" required>
+            </div>
+            <div class="small text-muted mt-1 js-precio-referencia d-none">
+                Base: <span class="js-precio-base"></span>
+                <span class="badge rounded-pill text-bg-warning ms-1 js-precio-modificado d-none">modificado</span>
             </div>
         </div>
         <div class="col-4 col-md-1 text-end">

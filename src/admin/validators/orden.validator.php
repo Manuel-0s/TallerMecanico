@@ -2,56 +2,66 @@
 require_once __DIR__ . '/../exceptions/exeptions.php';
 
 class OrdenValidator {
-    private const ESTATUS = ['abierta', 'en_proceso', 'terminada', 'entregada', 'cancelada'];
-    private const TIPOS = ['servicio', 'refaccion', 'mano_obra', 'otro'];
-
     public static function validarIdOrden(mixed $idOrden): int {
         $idValidado = filter_var($idOrden, FILTER_VALIDATE_INT);
-
         if ($idValidado === false || $idValidado < 1) {
-            throw new ValidacionException([
-                'id_orden' => 'La orden seleccionada no es válida.'
-            ]);
+            throw new ValidacionException(['id_orden' => 'La orden seleccionada no es válida.']);
         }
-
         return $idValidado;
     }
 
-    public static function validar(array $data): array {
+    public static function validarIdCita(mixed $idCita): int {
+        $idValidado = filter_var($idCita, FILTER_VALIDATE_INT);
+        if ($idValidado === false || $idValidado < 1) {
+            throw new ValidacionException(['id_cita' => 'La cita seleccionada no es válida.']);
+        }
+        return $idValidado;
+    }
+
+    public static function validarIdEmpleado(mixed $idEmpleado): int {
+        $idValidado = filter_var($idEmpleado, FILTER_VALIDATE_INT);
+        if ($idValidado === false || $idValidado < 1) {
+            throw new ValidacionException(['id_empleado' => 'El empleado de la sesión no es válido.']);
+        }
+        return $idValidado;
+    }
+
+    public static function validar(array $data, array $catalogos): array {
         $errores = [];
         $fechaIngreso = $data['fecha_ingreso'] ?? null;
         $fecha = is_string($fechaIngreso)
             ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $fechaIngreso)
             : false;
         $erroresFecha = DateTimeImmutable::getLastErrors();
-
         if (
             !$fecha ||
             $fecha->format('Y-m-d\TH:i') !== $fechaIngreso ||
-            ($erroresFecha !== false && ($erroresFecha['warning_count'] > 0 || $erroresFecha['error_count'] > 0))
+            ($erroresFecha !== false && ($erroresFecha['warning_count'] || $erroresFecha['error_count']))
         ) {
             $errores['fecha_ingreso'] = 'La fecha de ingreso no es válida.';
         }
 
-        $kilometraje = $data['kilometraje'] ?? null;
-        if ($kilometraje === '') {
-            $kilometraje = null;
+        $idVehiculo = filter_var($data['id_vehiculo'] ?? null, FILTER_VALIDATE_INT);
+        if ($idVehiculo === false || $idVehiculo < 1) {
+            $errores['id_vehiculo'] = 'Selecciona un vehículo válido.';
         }
-        if (
-            $kilometraje !== null &&
-            (
-                (!is_string($kilometraje) && !is_int($kilometraje)) ||
-                !preg_match('/^\d+$/D', (string) $kilometraje) ||
-                (float) $kilometraje > 2000000
-            )
-        ) {
-            $errores['kilometraje'] = 'El kilometraje debe ser un número entero entre 0 y 2,000,000.';
-        } else {
-            $kilometraje = $kilometraje === null ? null : (int) $kilometraje;
+
+        $kilometrajeOriginal = $data['kilometraje'] ?? null;
+        $kilometraje = null;
+        if ($kilometrajeOriginal !== null && $kilometrajeOriginal !== '') {
+            if (
+                (!is_string($kilometrajeOriginal) && !is_int($kilometrajeOriginal)) ||
+                !preg_match('/^\d+$/D', (string) $kilometrajeOriginal) ||
+                (float) $kilometrajeOriginal > 2147483647
+            ) {
+                $errores['kilometraje'] = 'El kilometraje debe ser un entero igual o mayor que cero.';
+            } else {
+                $kilometraje = (int) $kilometrajeOriginal;
+            }
         }
 
         $estatus = $data['estatus'] ?? null;
-        if (!is_string($estatus) || !in_array($estatus, self::ESTATUS, true)) {
+        if (!is_string($estatus) || !in_array($estatus, $catalogos['estatuses'] ?? [], true)) {
             $errores['estatus'] = 'El estatus de la orden no es válido.';
         }
 
@@ -69,46 +79,46 @@ class OrdenValidator {
                 $nombre = $concepto['concepto'] ?? null;
                 $tipo = $concepto['tipo'] ?? null;
                 $idServicio = null;
-                if ($tipo === 'servicio' && !empty($concepto['id_servicio'])) {
-                    $idServicio = filter_var(
-                        $concepto['id_servicio'] ?? null,
-                        FILTER_VALIDATE_INT
-                    );
+                $idServicioOriginal = $concepto['id_servicio'] ?? null;
+                if ($idServicioOriginal !== null && $idServicioOriginal !== '') {
+                    $idServicio = filter_var($idServicioOriginal, FILTER_VALIDATE_INT);
                     if ($idServicio === false || $idServicio < 1) {
+                        $errores["conceptos.$indice.id_servicio"] = 'El servicio relacionado no es válido.';
                         $idServicio = null;
-                        $errores["conceptos.$indice.id_servicio"] = 'Selecciona un servicio válido.';
                     }
-                } elseif ($tipo === 'servicio') {
-                    $errores["conceptos.$indice.id_servicio"] = 'El servicio debe pertenecer a la cita de esta orden.';
                 }
+
                 $cantidad = self::validarDecimal($concepto['cantidad'] ?? null, 6, true);
                 $costoUnitario = self::validarDecimal($concepto['costo_unitario'] ?? null, 8, false);
 
-                if (!is_string($nombre) || trim($nombre) === '' || strlen(trim($nombre)) > 200) {
+                if (!is_string($nombre) || trim($nombre) === '' || mb_strlen(trim($nombre)) > 200) {
                     $errores["conceptos.$indice.concepto"] = 'El concepto es obligatorio y no debe exceder 200 caracteres.';
                 }
-                if (!is_string($tipo) || !in_array($tipo, self::TIPOS, true)) {
+                if (!is_string($tipo) || !in_array($tipo, $catalogos['tipos'] ?? [], true)) {
                     $errores["conceptos.$indice.tipo"] = 'El tipo de concepto no es válido.';
                 }
+                if ($tipo === 'servicio' && $idServicio === null) {
+                    $errores["conceptos.$indice.id_servicio"] = 'Relaciona el concepto con un servicio del catálogo.';
+                }
                 if ($cantidad === null) {
-                    $errores["conceptos.$indice.cantidad"] = 'La cantidad debe ser mayor que cero y tener hasta dos decimales.';
+                    $errores["conceptos.$indice.cantidad"] = 'La cantidad debe ser mayor que cero y no exceder 999999.99.';
                 }
                 if ($costoUnitario === null) {
-                    $errores["conceptos.$indice.costo_unitario"] = 'El costo unitario debe ser un número no negativo con hasta dos decimales.';
+                    $errores["conceptos.$indice.costo_unitario"] = 'El precio debe ser igual o mayor que cero y no exceder 99999999.99.';
                 }
 
                 if (
-                    is_string($nombre) && trim($nombre) !== '' && strlen(trim($nombre)) <= 200 &&
-                    is_string($tipo) && in_array($tipo, self::TIPOS, true) &&
-                    ($tipo !== 'servicio' || $idServicio !== null) &&
+                    is_string($nombre) && trim($nombre) !== '' && mb_strlen(trim($nombre)) <= 200 &&
+                    is_string($tipo) && in_array($tipo, $catalogos['tipos'] ?? [], true) &&
+                    !($tipo === 'servicio' && $idServicio === null) &&
                     $cantidad !== null && $costoUnitario !== null
                 ) {
                     $conceptosNormalizados[] = [
                         'concepto' => trim($nombre),
                         'tipo' => $tipo,
-                        'id_servicio' => $idServicio,
                         'cantidad' => $cantidad,
                         'costo_unitario' => $costoUnitario,
+                        'id_servicio' => $idServicio,
                     ];
                 }
             }
@@ -122,6 +132,7 @@ class OrdenValidator {
             'fecha_ingreso' => $fecha->format('Y-m-d H:i:s'),
             'kilometraje' => $kilometraje,
             'estatus' => $estatus,
+            'id_vehiculo' => $idVehiculo,
             'conceptos' => $conceptosNormalizados,
         ];
     }
@@ -137,7 +148,6 @@ class OrdenValidator {
         [$entero, $decimal] = array_pad(explode('.', (string) $valor, 2), 2, '');
         $entero = ltrim($entero, '0');
         $entero = $entero === '' ? '0' : $entero;
-
         if (strlen($entero) > $maxDigitosEnteros) {
             return null;
         }
@@ -146,7 +156,6 @@ class OrdenValidator {
         if ($mayorACero && $normalizado === '0.00') {
             return null;
         }
-
         return $normalizado;
     }
 }
