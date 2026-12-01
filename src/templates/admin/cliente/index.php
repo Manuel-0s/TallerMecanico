@@ -49,27 +49,11 @@
                                     data-icono="error">
                                         <i class="fa-solid fa-trash"></i> 
                                 </a>
-                                <div class="dropdown d-inline-block">
-                                    <button class="btn btn-sm btn-ghost-secondary" 
-                                        type="button" 
-                                        data-bs-toggle="dropdown" 
-                                        aria-expanded="false"
-                                        aria-label="Más opciones">
-                                        <i class="fa-solid fa-ellipsis-vertical"></i>
-                                    </button>
-                                    <ul class="dropdown-menu">                                        
-                                        <a href="cliente.php?accion=getCar&id=<?= $cliente['id_cliente']; ?>" 
-                                            class="btn btn-outline-secondary btn-sm dropdown-item" 
-                                            title="Ver autos asociados">
-                                                <i class="fa-solid fa-car"></i> Ver autos asociados
-                                        </a>
-                                        <a href="cliente.php?accion=historial&id=<?= $cliente['id_cliente']; ?>" 
-                                            class="btn btn-outline-secondary btn-sm dropdown-item" 
-                                            title="Ver historial de servicios">
-                                                <i class="fa-solid fa-clock-rotate-left"></i> Historial de servicios
-                                        </a>
-                                    </ul>
-                                </div>
+                                <a href="cliente.php?accion=getCar&id=<?= $cliente['id_cliente']; ?>" 
+                                    class="btn btn-outline-secondary btn-sm" 
+                                    title="Ver autos asociados">
+                                        <i class="fa-solid fa-car"></i> 
+                                </a>
                             </div>
                         </td>
                     </tr>

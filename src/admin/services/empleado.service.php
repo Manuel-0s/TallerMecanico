@@ -106,7 +106,7 @@ class EmpleadoService {
         try {
             $operacion();
         } catch (PDOException $e) {
-            if ($e->getCode() === '23000') {
+            if ($e->getCode() === '23505') {
                 $msg = $e->getMessage();
                 if (str_contains($msg, 'uq_rfc')) {
                     throw new ReglaException('El RFC ya está registrado con otro empleado.');

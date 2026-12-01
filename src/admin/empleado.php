@@ -31,7 +31,7 @@
                     $alerta = ['mensaje' => $e->getMessage(), 'tipo' => 'error'];
                     $datos = $data;
                     $datos['roles'] = $data['roles'] ?? [];
-                    $datos['accion'] = 'create';
+                    $datos['ac|on'] = 'create';
                     $roles = $appRol->getAll();
                     require_once __DIR__ . '/../templates/empleado/_form.php';
                 }
